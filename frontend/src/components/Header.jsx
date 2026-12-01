@@ -1,0 +1,178 @@
+import { useState } from "react";
+
+function LogoSlot({ src, alt, shortLabel, fullLabel, className }) {
+  const [hasFailed, setHasFailed] = useState(false);
+
+  return (
+    <div className={`flex items-center justify-center ${className}`}>
+      {!hasFailed ? (
+        <img
+          src={src}
+          alt={alt}
+          className="header-logo-img"
+          onError={() => setHasFailed(true)}
+          onLoad={(event) => {
+            if (event.currentTarget.naturalWidth === 0) {
+              setHasFailed(true);
+            }
+          }}
+        />
+      ) : (
+        <div className="logo-fallback-badge shadow-sm" role="img" aria-label={alt}>
+          <span className="logo-fallback-code">{shortLabel}</span>
+          <span className="logo-fallback-name">{fullLabel}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Header({ theme, onToggleTheme }) {
+  const isDark = theme === "dark";
+  const [titleLogoFailed, setTitleLogoFailed] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  return (
+    <header className="site-header relative overflow-hidden">
+      <img
+        src={
+          isDark
+            ? "assets/section-banner-bg.jpg"
+            : "assets/section-banner-light-bg.jpg"
+        }
+        alt=""
+        aria-hidden="true"
+        className="section-bg-image"
+      />
+      <div className="section-bg-overlay" aria-hidden="true" />
+      <div className="tricolor-accent-ribbon relative z-10" aria-hidden="true" />
+      <div className="tracker-container relative z-10 py-3 pb-4">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="header-guide-badge badge rounded-pill border border-primary-subtle bg-[var(--color-primary-soft)] text-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold">
+            National Testing Agency Official Syllabus Guide
+          </span>
+
+          <button
+            type="button"
+            className="header-theme-toggle btn btn-outline-secondary btn-sm rounded-pill d-inline-flex align-items-center gap-2 px-3 py-1.5 font-semibold"
+            onClick={onToggleTheme}
+            aria-pressed={isDark}
+            aria-label={isDark ? "Switch to light white theme" : "Switch to dark theme"}
+          >
+            {isDark ? (
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" />
+                <path d="M12 20v2" />
+                <path d="m4.93 4.93 1.41 1.41" />
+                <path d="m17.66 17.66 1.41 1.41" />
+                <path d="M2 12h2" />
+                <path d="M20 12h2" />
+                <path d="m6.34 17.66-1.41 1.41" />
+                <path d="m19.07 4.93-1.41 1.41" />
+              </svg>
+            ) : (
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+            )}
+            <span>{isDark ? "White theme" : "Dark theme"}</span>
+          </button>
+        </div>
+
+        <div className="header-brand-grid">
+          <LogoSlot
+            src="assets/nta-logo.png"
+            alt="National Testing Agency logo"
+            shortLabel="NTA"
+            fullLabel="National Testing Agency"
+            className="header-logo-left"
+          />
+
+          <div className="header-title-center text-center flex flex-col items-center gap-2">
+            <p className="text-xs sm:text-sm font-semibold tracking-wide text-[var(--text-secondary)] mb-0">
+              National Eligibility cum Entrance Test (Undergraduate)
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {!titleLogoFailed && (
+                <img
+                  src="assets/favicon.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="header-title-logo shadow-xs"
+                  onError={() => setTitleLogoFailed(true)}
+                />
+              )}
+              <h1 className="site-title mb-0">
+                National Testing Agency &middot; NEET (UG) 2026 Syllabus Roadmap &amp; Progress Tracker
+              </h1>
+            </div>
+
+            <div className="student-profile-wrap relative inline-flex items-center justify-center mt-1">
+              <div className="student-shine-badge relative overflow-hidden inline-flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 text-xs sm:text-sm font-extrabold text-white">
+                {!avatarFailed ? (
+                  <img
+                    src="assets/student-avatar.png"
+                    alt="Cute doctor avatar for Tanisha Chandel"
+                    className="student-avatar-img rounded-full object-cover shrink-0"
+                    onError={() => setAvatarFailed(true)}
+                  />
+                ) : (
+                  <span className="w-8 h-8 rounded-full bg-white/25 flex items-center justify-center shrink-0">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  </span>
+                )}
+
+                <span className="relative z-10 inline-flex items-center gap-1.5 tracking-wide drop-shadow-xs">
+                  <span>Student: Tanisha Chandel</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <LogoSlot
+            src="assets/neet-logo.png"
+            alt="National Eligibility cum Entrance Test logo"
+            shortLabel="NEET"
+            fullLabel="Undergraduate 2026"
+            className="header-logo-right"
+          />
+        </div>
+      </div>
+    </header>
+  );
+}
