@@ -49,7 +49,7 @@ const TopicRow = memo(function TopicRow({
         </span>
       </div>
 
-      <div className="topic-checkboxes flex items-center gap-2 shrink-0 flex-wrap">
+      <div className="topic-checkboxes w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
         <label
           className={`check-control check-control-completed shadow-xs ${
             isCompleted ? "is-checked" : ""

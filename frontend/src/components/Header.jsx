@@ -48,13 +48,13 @@ export default function Header({ theme, onToggleTheme }) {
       <div className="tricolor-accent-ribbon relative z-10" aria-hidden="true" />
       <div className="tracker-container relative z-10 py-3 pb-4">
         <div className="flex items-center justify-between gap-2 mb-3">
-          <span className="header-guide-badge badge rounded-pill border border-primary-subtle bg-[var(--color-primary-soft)] text-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold">
+          <span className="header-guide-badge badge rounded-pill border border-primary-subtle bg-[var(--color-primary-soft)] text-[var(--color-primary)] flex-1 min-w-0 sm:flex-initial px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold whitespace-normal sm:whitespace-nowrap text-left leading-snug">
             National Testing Agency Official Syllabus Guide
           </span>
 
           <button
             type="button"
-            className="header-theme-toggle btn btn-outline-secondary btn-sm rounded-pill d-inline-flex align-items-center gap-2 px-3 py-1.5 font-semibold"
+            className="header-theme-toggle btn btn-outline-secondary btn-sm rounded-pill d-inline-flex align-items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 text-xs font-semibold shrink-0"
             onClick={onToggleTheme}
             aria-pressed={isDark}
             aria-label={isDark ? "Switch to light white theme" : "Switch to dark theme"}

@@ -97,7 +97,7 @@ export default function Toolbar({
               })}
             </div>
 
-            <div className="relative flex-1 min-w-[240px] max-w-full sm:max-w-[360px] flex items-center">
+            <div className="relative w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-[240px] sm:max-w-[360px] flex items-center">
               <label htmlFor="syllabus-search" className="visually-hidden">
                 Search units or topics
               </label>

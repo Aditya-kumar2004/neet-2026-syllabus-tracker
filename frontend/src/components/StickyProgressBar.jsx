@@ -8,8 +8,8 @@ export default function StickyProgressBar({
       className="sticky-progress-bar py-2.5 sm:py-3"
       aria-label="Overall syllabus progress summary"
     >
-      <div className="tracker-container flex flex-wrap items-center justify-between gap-3 sm:gap-5">
-        <div className="flex-1 min-w-[260px] flex flex-col gap-2">
+      <div className="tracker-container flex flex-wrap items-center justify-between gap-2.5 sm:gap-5">
+        <div className="w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-[260px] flex flex-col gap-2">
           <div className="flex items-center gap-3 flex-wrap">
             <span
               className="sticky-percentage-number"
@@ -17,11 +17,11 @@ export default function StickyProgressBar({
             >
               {overall.completedPercent}%
             </span>
-            <div className="flex flex-col">
-              <span className="text-sm font-bold text-[var(--text-primary)] leading-tight">
+            <div className="flex flex-col min-w-0">
+              <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] leading-tight">
                 {overall.completedTopics} of {overall.totalTopics} topics completed
               </span>
-              <span className="text-xs font-medium text-[var(--text-secondary)]">
+              <span className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)]">
                 Revision progress: {overall.revisedTopics} of {overall.totalTopics} topics revised ({overall.revisedPercent}%)
               </span>
             </div>
@@ -43,7 +43,7 @@ export default function StickyProgressBar({
         </div>
 
         <nav
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto"
           aria-label="Quick jump to subject"
         >
           {subjects.map((subj) => (

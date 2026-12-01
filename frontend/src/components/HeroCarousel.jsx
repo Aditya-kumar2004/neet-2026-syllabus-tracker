@@ -135,7 +135,7 @@ export default function HeroCarousel({ overall }) {
       <div className="tracker-container">
         <div className="carousel-frame relative overflow-hidden rounded-4 border border-[var(--border-subtle)] shadow-sm">
           <div
-            className="carousel-track flex h-[220px] sm:h-[270px] lg:h-[310px] w-full"
+            className="carousel-track flex h-[300px] sm:h-[290px] lg:h-[310px] w-full"
             style={{
               transform: `translate3d(-${trackIndex * 100}%, 0, 0)`,
               transition: transitionEnabled
@@ -160,15 +160,15 @@ export default function HeroCarousel({ overall }) {
                         className="w-full h-full object-cover"
                         style={{ objectPosition: slide.objectPosition }}
                       />
-                      <div className="carousel-caption-overlay absolute inset-0 flex flex-col justify-end py-4 sm:py-6 px-12 sm:px-16">
+                      <div className="carousel-caption-overlay absolute inset-0 flex flex-col justify-end py-4 pb-11 sm:py-6 px-10 sm:px-16">
                         <div className="max-w-2xl">
                           <span
-                            className="badge rounded-pill px-3 py-1 text-xs font-bold text-white mb-2 shadow-xs"
+                            className="badge rounded-pill px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold text-white mb-1.5 sm:mb-2 shadow-xs"
                             style={{ backgroundColor: slide.badgeColor }}
                           >
                             {slide.badge}
                           </span>
-                          <h2 className="text-lg sm:text-2xl font-extrabold text-white mb-1 drop-shadow-sm">
+                          <h2 className="text-base sm:text-2xl font-extrabold text-white mb-1 drop-shadow-sm leading-snug">
                             {slide.title}
                           </h2>
                           <p className="text-xs sm:text-sm text-slate-100 mb-0 leading-snug">
@@ -178,7 +178,7 @@ export default function HeroCarousel({ overall }) {
                       </div>
                     </>
                   ) : (
-                    <div className="relative w-full h-full flex flex-col justify-center py-4 sm:py-6 px-12 sm:px-16">
+                    <div className="relative w-full h-full flex flex-col justify-center py-3.5 pb-11 sm:py-6 px-10 sm:px-16">
                       <img
                         src={slide.src}
                         alt=""
@@ -187,35 +187,35 @@ export default function HeroCarousel({ overall }) {
                         style={{ objectPosition: "50% 25%" }}
                       />
                       <div className="carousel-blueprint-backdrop absolute inset-0" />
-                      <div className="relative z-10 max-w-3xl flex flex-col gap-2">
-                        <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="relative z-10 max-w-3xl flex flex-col gap-1.5 sm:gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <img
                             src="assets/favicon.png"
                             alt=""
                             aria-hidden="true"
-                            className="w-8 h-8 rounded-full bg-white p-0.5 border border-white/60 shadow-xs"
+                            className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-white p-0.5 border border-white/60 shadow-xs"
                           />
                           <span
-                            className="badge rounded-pill px-3 py-1 text-xs font-bold text-white"
+                            className="badge rounded-pill px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold text-white"
                             style={{ backgroundColor: slide.badgeColor }}
                           >
                             {slide.badge}
                           </span>
                         </div>
-                        <h2 className="text-lg sm:text-2xl font-extrabold text-white mb-0 drop-shadow-sm">
+                        <h2 className="text-[15px] sm:text-2xl font-extrabold text-white mb-0 drop-shadow-sm leading-snug">
                           {slide.title}
                         </h2>
-                        <p className="text-xs sm:text-sm text-slate-100 mb-1 max-w-2xl">
+                        <p className="text-[11px] sm:text-sm text-slate-100 mb-0.5 sm:mb-1 max-w-2xl leading-snug">
                           {slide.subtitle}
                         </p>
-                        <div className="flex flex-wrap gap-2">
-                          <span className="badge rounded-pill px-3 py-1.5 text-xs font-bold bg-white text-[#1e40af] shadow-xs">
+                        <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                          <span className="badge rounded-pill px-2 sm:px-3 py-1 sm:py-1.5 text-[10.5px] sm:text-xs font-bold bg-white text-[#1e40af] shadow-xs whitespace-normal text-left">
                             {overall.totalUnits} Syllabus Units
                           </span>
-                          <span className="badge rounded-pill px-3 py-1.5 text-xs font-bold bg-white text-[#047857] shadow-xs">
+                          <span className="badge rounded-pill px-2 sm:px-3 py-1 sm:py-1.5 text-[10.5px] sm:text-xs font-bold bg-white text-[#047857] shadow-xs whitespace-normal text-left">
                             {overall.totalTopics} Individual Topics
                           </span>
-                          <span className="badge rounded-pill px-3 py-1.5 text-xs font-bold bg-white text-[#c2410c] shadow-xs">
+                          <span className="badge rounded-pill px-2 sm:px-3 py-1 sm:py-1.5 text-[10.5px] sm:text-xs font-bold bg-white text-[#c2410c] shadow-xs whitespace-normal text-left">
                             720 Maximum Examination Marks
                           </span>
                         </div>

@@ -267,12 +267,12 @@ export default function DashboardSummary({
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 mb-4">
           {subjects.map((subj) => (
             <button
               key={subj.subject}
               type="button"
-              className={`subject-summary-card subject-card-${subj.slug} w-full text-left p-4 flex items-center gap-4 cursor-pointer`}
+              className={`subject-summary-card subject-card-${subj.slug} w-full text-left p-3.5 sm:p-4 flex items-center gap-3 sm:gap-4 cursor-pointer`}
               onClick={() => onSelectSubject(subj.subject)}
               aria-label={`Open ${subj.subject} roadmap. ${subj.completedTopics} of ${subj.totalTopics} topics completed, ${subj.completedUnits} of ${subj.totalUnits} units completed.`}
             >
@@ -283,9 +283,9 @@ export default function DashboardSummary({
                 subjectName={subj.subject}
               />
               <div className="flex-1 min-w-0">
-                <div className="flex items-baseline justify-between gap-2 mb-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-1">
                   <h2
-                    className="text-xl font-bold mb-0"
+                    className="text-lg sm:text-xl font-bold mb-0"
                     style={{ color: `var(--color-${subj.slug}-ink)` }}
                   >
                     {subj.subject}
@@ -294,7 +294,7 @@ export default function DashboardSummary({
                     Open roadmap &rarr;
                   </span>
                 </div>
-                <p className="text-sm text-[var(--text-primary)] mb-0.5">
+                <p className="text-xs sm:text-sm text-[var(--text-primary)] mb-0.5">
                   <strong>{subj.completedTopics}</strong> of{" "}
                   <strong>{subj.totalTopics}</strong> topics completed
                 </p>
@@ -302,7 +302,7 @@ export default function DashboardSummary({
                   {subj.completedUnits} of {subj.totalUnits} units completed
                 </p>
                 <span
-                  className="badge rounded-pill font-semibold text-[11px] px-2.5 py-1"
+                  className="badge rounded-pill font-semibold text-[11px] px-2.5 py-1 whitespace-normal text-left leading-snug"
                   style={{
                     backgroundColor: `var(--color-${subj.slug}-soft)`,
                     color: `var(--color-${subj.slug}-ink)`,

@@ -340,7 +340,7 @@ export default function AlarmClockCard({ onOpenTestGiven }) {
   });
 
   return (
-    <div className="card border rounded-4 shadow-sm p-4 d-print-none flex flex-col h-full">
+    <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 d-print-none flex flex-col h-full">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
           <span
@@ -405,8 +405,8 @@ export default function AlarmClockCard({ onOpenTestGiven }) {
           </p>
 
           {alarmSetting.alarmEnabled && alarmSetting.alarmTime ? (
-            <div className="d-inline-flex flex-wrap align-items-center gap-2">
-              <span className="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1.5 text-xs font-bold">
+            <div className="d-inline-flex flex-wrap align-items-center gap-2 max-w-full">
+              <span className="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1.5 text-xs font-bold whitespace-normal text-left">
                 Alarm active at {alarmSetting.alarmTime} ({alarmSetting.alarmLabel})
               </span>
               <button
@@ -549,7 +549,7 @@ export default function AlarmClockCard({ onOpenTestGiven }) {
           {QUOTE_TRACK_ITEMS.map((item, index) => (
             <div
               key={item.id}
-              className="relative w-full h-full shrink-0 flex flex-col justify-end p-4 pt-12"
+              className="relative w-full h-full shrink-0 flex flex-col justify-end p-3.5 pt-11 sm:p-4 sm:pt-12"
               aria-hidden={index !== quoteTrackIndex}
             >
               <img

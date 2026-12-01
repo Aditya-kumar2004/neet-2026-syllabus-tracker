@@ -73,8 +73,8 @@ export default function RoadmapSection({
                 id={`subject-section-${subjectBlock.slug}`}
                 className={`subject-roadmap-block subject-theme-${subjectBlock.slug} mb-8`}
               >
-                <div className="subject-banner p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
-                  <div>
+                <div className="subject-banner p-3.5 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <span
                         className="w-3 h-3 rounded-full"
@@ -88,13 +88,13 @@ export default function RoadmapSection({
                         {subjectBlock.subject}
                       </h2>
                     </div>
-                    <p className="subject-banner-meta text-sm text-[var(--text-secondary)] mb-0">
+                    <p className="subject-banner-meta text-xs sm:text-sm text-[var(--text-secondary)] mb-0">
                       {stats.totalUnits} units &middot; {stats.totalTopics} topics
                       &middot; {stats.completedTopics} completed ({stats.completedPercent}%)
                     </p>
                   </div>
 
-                  <div className="flex-1 min-w-[240px] max-w-[380px] flex flex-col gap-1.5">
+                  <div className="w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-[240px] sm:max-w-[380px] flex flex-col gap-1.5">
                     <div
                       className="progress h-2.5 rounded-pill border border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
                       role="progressbar"

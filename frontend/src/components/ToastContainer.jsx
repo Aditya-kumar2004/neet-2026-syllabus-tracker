@@ -121,7 +121,7 @@ export default function ToastContainer({ toasts, onDismiss }) {
 
   return (
     <div
-      className="toast-container fixed bottom-4 right-4 z-[1090] flex flex-col gap-3 max-w-[min(410px,calc(100vw-24px))]"
+      className="toast-container fixed bottom-3 left-3 right-3 sm:left-auto sm:bottom-4 sm:right-4 z-[1090] flex flex-col gap-3 sm:w-full sm:max-w-[410px]"
       aria-live="polite"
       aria-atomic="false"
       aria-label="Notifications"

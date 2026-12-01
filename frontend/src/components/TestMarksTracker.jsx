@@ -197,10 +197,10 @@ export default function TestMarksTracker({
   return (
     <div
       id="test-marks-tracker"
-      className="card border rounded-4 shadow-sm p-4 d-print-none flex flex-col h-full"
+      className="card border rounded-4 shadow-sm p-3.5 sm:p-4 d-print-none flex flex-col h-full"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 mb-0.5">
             <span
               className="w-2.5 h-2.5 rounded-full"
@@ -560,8 +560,8 @@ export default function TestMarksTracker({
                           Date: {dateText} &middot; Time: {timeText}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="badge rounded-pill bg-primary text-white px-3 py-1.5 text-xs font-bold">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="badge rounded-pill bg-primary text-white px-3 py-1.5 text-xs font-bold whitespace-normal text-left">
                           Total: {activeSelectedTest.total} / {activeSelectedTest.maxTotal} ({totalPercent}%)
                         </span>
                         <button
@@ -756,8 +756,8 @@ export default function TestMarksTracker({
                               {dateText} at {timeText}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2.5">
-                            <div className="progress flex-1 h-2 rounded-pill">
+                          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                            <div className="progress flex-1 min-w-[120px] h-2 rounded-pill">
                               <div
                                 className="progress-bar progress-fill-rainbow rounded-pill"
                                 style={{ width: `${pct}%` }}

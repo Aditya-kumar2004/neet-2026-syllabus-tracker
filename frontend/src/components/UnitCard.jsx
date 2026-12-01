@@ -223,7 +223,7 @@ const UnitCard = memo(function UnitCard({
           id={`unit-body-${unit.id}`}
           className={`unit-card-body ${isExpanded ? "is-expanded" : "is-collapsed"}`}
         >
-          <div className="unit-actions-bar flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border-subtle)]">
+          <div className="unit-actions-bar flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border-subtle)]">
             <span className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
               {visibleTopics.length === unit.topics.length
                 ? `Showing all ${unit.topics.length} topics`

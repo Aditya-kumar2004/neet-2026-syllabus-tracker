@@ -19,7 +19,7 @@ export default function BackToTop() {
   return (
     <button
       type="button"
-      className="back-to-top-btn btn btn-primary rounded-pill shadow fixed bottom-4 left-4 z-40 d-inline-flex align-items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold"
+      className="back-to-top-btn btn btn-primary rounded-pill shadow fixed bottom-3 left-3 sm:bottom-4 sm:left-4 z-40 d-inline-flex align-items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 text-[11px] sm:text-sm font-bold"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       aria-label="Back to top of page"
       title="Back to top"
