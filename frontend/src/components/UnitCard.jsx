@@ -147,37 +147,37 @@ const UnitCard = memo(function UnitCard({
             onClick={() => onToggleExpand(unit.id)}
           >
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 mb-1">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-0.5">
                 <span
-                  className="unit-number-label text-xs font-extrabold uppercase tracking-wider"
+                  className="unit-number-label text-[11px] font-extrabold uppercase tracking-wider"
                   style={{ color: "var(--subject-accent-ink)" }}
                 >
                   Unit {unit.unit}
                 </span>
                 <span
-                  className="unit-status-badge badge rounded-pill text-[11px] font-bold px-2.5 py-1"
+                  className="unit-status-badge badge rounded-pill text-[10.5px] font-bold px-2 py-0.5"
                   style={statusBadgeStyle}
                 >
                   {statusLabel}
                 </span>
               </div>
-              <h3 className="unit-title text-base sm:text-lg font-bold leading-snug mb-0">
+              <h3 className="unit-title text-[15px] sm:text-base font-bold leading-snug mb-0">
                 {renderHighlightedTitle(unit.title, searchQuery)}
               </h3>
             </div>
 
-            <div className="unit-progress-summary flex flex-col gap-1.5 min-w-0">
+            <div className="unit-progress-summary flex flex-col gap-1 min-w-0">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="unit-percent-text text-base font-extrabold tabular-nums text-[var(--text-primary)]">
+                <span className="unit-percent-text text-sm sm:text-[15px] font-extrabold tabular-nums text-[var(--text-primary)]">
                   {completedPercent}%
                 </span>
-                <span className="unit-count-text text-xs sm:text-sm font-semibold tabular-nums text-[var(--text-secondary)]">
+                <span className="unit-count-text text-[11px] sm:text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
                   {completedTopics} of {totalTopics} topics completed
                 </span>
               </div>
 
               <div
-                className="progress h-2 rounded-pill border border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
+                className="progress h-1.5 rounded-pill border border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
                 role="progressbar"
                 aria-label={`Unit ${unit.unit} ${unit.title} completion progress`}
                 aria-valuemin={0}
@@ -193,18 +193,18 @@ const UnitCard = memo(function UnitCard({
                 />
               </div>
 
-              <p className="unit-revision-line text-xs text-[var(--text-muted)] mb-0">
+              <p className="unit-revision-line text-[11px] text-[var(--text-muted)] mb-0">
                 Revision progress: {revisedTopics} of {totalTopics} topics revised ({revisedPercent}%)
               </p>
             </div>
 
             <span
-              className="unit-chevron-wrap w-8 h-8 rounded-full flex items-center justify-center bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
+              className="unit-chevron-wrap w-7 h-7 rounded-full flex items-center justify-center bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
               aria-hidden="true"
             >
               <svg
-                width="17"
-                height="17"
+                width="15"
+                height="15"
                 className={`chevron-icon ${isExpanded ? "is-open" : ""}`}
                 viewBox="0 0 24 24"
                 fill="none"

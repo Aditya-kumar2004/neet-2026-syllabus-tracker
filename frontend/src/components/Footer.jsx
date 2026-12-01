@@ -138,7 +138,7 @@ export default function Footer({ theme = "light" }) {
             href="https://www.artifexweb.in/"
             target="_blank"
             rel="noopener noreferrer"
-            className="footer-credit-pill d-inline-flex align-items-center gap-2 px-3.5 py-1.5 rounded-pill border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] text-[var(--color-primary)] text-xs font-bold text-decoration-none shadow-xs"
+            className="footer-credit-pill ml-auto sm:ml-0 d-inline-flex align-items-center gap-2 px-3.5 py-1.5 rounded-pill border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] text-[var(--color-primary)] text-xs font-bold text-decoration-none shadow-xs"
           >
             <span>Made by artifexweb.in</span>
             <svg
