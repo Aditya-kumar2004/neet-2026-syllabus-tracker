@@ -15,7 +15,6 @@ export default function Footer({ theme = "light" }) {
         alt=""
         aria-hidden="true"
         className="section-bg-image"
-        loading="lazy"
         decoding="async"
       />
       <div className="section-bg-overlay" aria-hidden="true" />

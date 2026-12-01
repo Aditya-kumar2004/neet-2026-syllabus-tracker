@@ -121,12 +121,40 @@
     z-index: 1;
     background: linear-gradient(
       90deg,
-      rgba(255, 255, 255, 0.24) 0%,
-      rgba(255, 255, 255, 0.54) 24%,
-      rgba(255, 255, 255, 0.68) 50%,
-      rgba(255, 255, 255, 0.54) 76%,
-      rgba(255, 255, 255, 0.22) 100%
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(255, 255, 255, 0.16) 22%,
+      rgba(255, 255, 255, 0.44) 50%,
+      rgba(255, 255, 255, 0.16) 78%,
+      rgba(255, 255, 255, 0.06) 100%
     );
+  }
+
+  @media (max-width: 768px) {
+    .site-header .section-bg-image {
+      inset: auto;
+      top: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      object-position: center;
+      -webkit-mask-image: linear-gradient(to bottom, #000000 68%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000000 68%, transparent 100%);
+    }
+
+    .site-footer .section-bg-image {
+      inset: auto;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      object-position: center;
+      -webkit-mask-image: linear-gradient(to top, #000000 68%, transparent 100%);
+      mask-image: linear-gradient(to top, #000000 68%, transparent 100%);
+    }
   }
 
   .header-theme-toggle {
