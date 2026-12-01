@@ -558,6 +558,8 @@ export default function AlarmClockCard({ onOpenTestGiven }) {
                 aria-hidden="true"
                 className="absolute inset-0 w-full h-full object-cover"
                 style={{ objectPosition: item.objectPosition }}
+                loading={index === 0 ? "eager" : "lazy"}
+                decoding="async"
               />
               <div className="motivation-quote-overlay absolute inset-0" />
               <p className="relative z-10 text-sm sm:text-[15px] font-semibold leading-relaxed text-white mb-0 drop-shadow-sm">

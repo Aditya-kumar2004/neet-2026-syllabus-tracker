@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import BackToTop from "./components/BackToTop";
 import ConfirmModal from "./components/ConfirmModal";
 import DashboardSummary from "./components/DashboardSummary";
@@ -54,14 +55,9 @@ export default function App() {
   );
 
   const [expandedUnitIds, setExpandedUnitIds] = useState(() =>
-    getDefaultExpandedUnitIds(
-      computeSyllabusStats(
-        SYLLABUS,
-        new Set(initialLoaded.completedIds),
-        new Set(initialLoaded.revisedIds),
-      ).subjects,
-    ),
+    getDefaultExpandedUnitIds(stats.subjects),
   );
+  const [isPrinting, setIsPrinting] = useState(false);
 
   const [highlightedTopicId, setHighlightedTopicId] = useState(null);
   const [justCompletedUnitId, setJustCompletedUnitId] = useState(null);
@@ -114,7 +110,21 @@ export default function App() {
   );
 
   useEffect(() => {
+    function handleBeforePrint() {
+      flushSync(() => {
+        setIsPrinting(true);
+      });
+    }
+    function handleAfterPrint() {
+      setIsPrinting(false);
+    }
+
+    window.addEventListener("beforeprint", handleBeforePrint);
+    window.addEventListener("afterprint", handleAfterPrint);
+
     return () => {
+      window.removeEventListener("beforeprint", handleBeforePrint);
+      window.removeEventListener("afterprint", handleAfterPrint);
       if (highlightTimerRef.current) {
         window.clearTimeout(highlightTimerRef.current);
       }
@@ -238,7 +248,7 @@ export default function App() {
   }, [activeSubject, searchQuery, statusFilter, completedSet, revisedSet]);
 
   const forceExpandUnits =
-    searchQuery.trim().length > 0 || statusFilter !== "all";
+    isPrinting || searchQuery.trim().length > 0 || statusFilter !== "all";
 
   const handleToggleTheme = useCallback(() => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
@@ -608,6 +618,9 @@ export default function App() {
   );
 
   const handlePrint = useCallback(() => {
+    flushSync(() => {
+      setIsPrinting(true);
+    });
     window.print();
   }, []);
 

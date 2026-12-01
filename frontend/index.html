@@ -8,13 +8,29 @@
       content="National Testing Agency NEET (UG) 2026 Syllabus Roadmap and Progress Tracker for Tanisha Chandel covering Physics, Chemistry, and Biology."
     />
     <title>National Testing Agency · NEET (UG) 2026 Syllabus Roadmap and Progress Tracker</title>
+    <script>
+      try {
+        var savedTheme = localStorage.getItem("neet2026_theme_v1");
+        var initialTheme = savedTheme === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", initialTheme);
+        document.documentElement.setAttribute("data-bs-theme", initialTheme);
+      } catch {}
+    </script>
     <link rel="icon" type="image/png" href="assets/favicon.png?v=2" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body>
     <div id="root"></div>

@@ -5,11 +5,12 @@ function LogoSlot({ src, alt, shortLabel, fullLabel, className }) {
 
   return (
     <div className={`flex items-center justify-center ${className}`}>
-      {!hasFailed ? (
+      {src && !hasFailed ? (
         <img
           src={src}
           alt={alt}
           className="header-logo-img"
+          decoding="async"
           onError={() => setHasFailed(true)}
           onLoad={(event) => {
             if (event.currentTarget.naturalWidth === 0) {
@@ -43,6 +44,8 @@ export default function Header({ theme, onToggleTheme }) {
         alt=""
         aria-hidden="true"
         className="section-bg-image"
+        decoding="async"
+        fetchPriority="high"
       />
       <div className="section-bg-overlay" aria-hidden="true" />
       <div className="tricolor-accent-ribbon relative z-10" aria-hidden="true" />
@@ -54,15 +57,16 @@ export default function Header({ theme, onToggleTheme }) {
 
           <button
             type="button"
-            className="header-theme-toggle btn btn-outline-secondary btn-sm rounded-pill d-inline-flex align-items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 text-xs font-semibold shrink-0"
+            className="header-theme-toggle btn btn-outline-secondary d-inline-flex align-items-center justify-content-center shrink-0"
             onClick={onToggleTheme}
             aria-pressed={isDark}
             aria-label={isDark ? "Switch to light white theme" : "Switch to dark theme"}
+            title={isDark ? "Switch to white theme" : "Switch to dark theme"}
           >
             {isDark ? (
               <svg
-                width="16"
-                height="16"
+                width="18"
+                height="18"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -83,8 +87,8 @@ export default function Header({ theme, onToggleTheme }) {
               </svg>
             ) : (
               <svg
-                width="16"
-                height="16"
+                width="18"
+                height="18"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -96,7 +100,6 @@ export default function Header({ theme, onToggleTheme }) {
                 <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
               </svg>
             )}
-            <span>{isDark ? "White theme" : "Dark theme"}</span>
           </button>
         </div>
 
@@ -136,6 +139,7 @@ export default function Header({ theme, onToggleTheme }) {
                     src="assets/student-avatar.png"
                     alt="Cute doctor avatar for Tanisha Chandel"
                     className="student-avatar-img rounded-full object-cover shrink-0"
+                    decoding="async"
                     onError={() => setAvatarFailed(true)}
                   />
                 ) : (
@@ -165,7 +169,7 @@ export default function Header({ theme, onToggleTheme }) {
           </div>
 
           <LogoSlot
-            src="assets/neet-logo.png"
+            src={null}
             alt="National Eligibility cum Entrance Test logo"
             shortLabel="NEET"
             fullLabel="Undergraduate 2026"

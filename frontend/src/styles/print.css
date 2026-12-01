@@ -142,7 +142,6 @@
   }
 
   .unit-card-body,
-  .unit-card-body.is-collapsed,
   .unit-card-body.is-expanded {
     display: block !important;
     border-top: none !important;

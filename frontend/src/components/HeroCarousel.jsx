@@ -159,6 +159,9 @@ export default function HeroCarousel({ overall }) {
                         alt={slide.alt}
                         className="w-full h-full object-cover"
                         style={{ objectPosition: slide.objectPosition }}
+                        loading={index === 0 ? "eager" : "lazy"}
+                        decoding="async"
+                        fetchPriority={index === 0 ? "high" : "low"}
                       />
                       <div className="carousel-caption-overlay absolute inset-0 flex flex-col justify-end py-4 pb-11 sm:py-6 px-10 sm:px-16">
                         <div className="max-w-2xl">
@@ -185,6 +188,8 @@ export default function HeroCarousel({ overall }) {
                         aria-hidden="true"
                         className="absolute inset-0 w-full h-full object-cover scale-105"
                         style={{ objectPosition: "50% 25%" }}
+                        loading="lazy"
+                        decoding="async"
                       />
                       <div className="carousel-blueprint-backdrop absolute inset-0" />
                       <div className="relative z-10 max-w-3xl flex flex-col gap-1.5 sm:gap-2">

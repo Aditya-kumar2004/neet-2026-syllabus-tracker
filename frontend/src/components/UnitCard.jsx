@@ -219,50 +219,49 @@ const UnitCard = memo(function UnitCard({
           </button>
         </div>
 
-        <div
-          id={`unit-body-${unit.id}`}
-          className={`unit-card-body ${isExpanded ? "is-expanded" : "is-collapsed"}`}
-        >
-          <div className="unit-actions-bar flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border-subtle)]">
-            <span className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
-              {visibleTopics.length === unit.topics.length
-                ? `Showing all ${unit.topics.length} topics`
-                : `Showing ${visibleTopics.length} of ${unit.topics.length} matching topics`}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-outline-primary btn-sm rounded-3 font-semibold"
-                disabled={completedTopics === totalTopics}
-                onClick={() => onMarkUnitComplete(unit)}
-              >
-                Mark all completed
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-danger btn-sm rounded-3 font-semibold"
-                disabled={!hasAnyMarked}
-                onClick={() => onRequestClearUnit(unit)}
-              >
-                Clear unit
-              </button>
+        {isExpanded && (
+          <div id={`unit-body-${unit.id}`} className="unit-card-body is-expanded">
+            <div className="unit-actions-bar flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border-subtle)]">
+              <span className="text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
+                {visibleTopics.length === unit.topics.length
+                  ? `Showing all ${unit.topics.length} topics`
+                  : `Showing ${visibleTopics.length} of ${unit.topics.length} matching topics`}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn-outline-primary btn-sm rounded-3 font-semibold"
+                  disabled={completedTopics === totalTopics}
+                  onClick={() => onMarkUnitComplete(unit)}
+                >
+                  Mark all completed
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-danger btn-sm rounded-3 font-semibold"
+                  disabled={!hasAnyMarked}
+                  onClick={() => onRequestClearUnit(unit)}
+                >
+                  Clear unit
+                </button>
+              </div>
             </div>
-          </div>
 
-          <ul className="topic-list">
-            {visibleTopics.map((topic) => (
-              <TopicRow
-                key={topic.id}
-                topic={topic}
-                topicNumber={topic.topicNumber}
-                isCompleted={completedSet.has(topic.id)}
-                isRevised={revisedSet.has(topic.id)}
-                searchQuery={searchQuery}
-                isHighlighted={highlightedTopicId === topic.id}
-              />
-            ))}
-          </ul>
-        </div>
+            <ul className="topic-list">
+              {visibleTopics.map((topic) => (
+                <TopicRow
+                  key={topic.id}
+                  topic={topic}
+                  topicNumber={topic.topicNumber}
+                  isCompleted={completedSet.has(topic.id)}
+                  isRevised={revisedSet.has(topic.id)}
+                  searchQuery={searchQuery}
+                  isHighlighted={highlightedTopicId === topic.id}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </article>
   );
