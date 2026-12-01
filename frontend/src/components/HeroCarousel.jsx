@@ -36,6 +36,126 @@ const BASE_SLIDES = [
     subtitle:
       "Follow every unit one topic at a time, set your study alarm clock, and track your Physics, Chemistry, and Biology scores.",
   },
+  {
+    id: "study-desk-focus",
+    type: "image",
+    src: "assets/carousel-study-desk.jpg",
+    alt: "Sunlit wooden study desk with open anatomy and biology books alongside a silver stethoscope",
+    badge: "Daily Focus",
+    badgeColor: "#1f5fbf",
+    title: "One Chapter Every Single Day",
+    subtitle:
+      "Every page you read today builds the medical knowledge that will help real patients tomorrow.",
+    objectPosition: "50% 50%",
+  },
+  {
+    id: "hospital-corridor-dream",
+    type: "image",
+    src: "assets/carousel-hospital-hall.jpg",
+    alt: "Two smiling young Indian doctors in crisp white coats walking together down a bright hospital hallway",
+    badge: "Future Doctor",
+    badgeColor: "#15803d",
+    title: "Keep Walking Toward Your Dream",
+    subtitle:
+      "One day you will walk down hospital corridors wearing your own white medical coat, Tanisha Chandel.",
+    objectPosition: "50% 24%",
+  },
+  {
+    id: "medical-library-effort",
+    type: "image",
+    src: "assets/carousel-medical-library.jpg",
+    alt: "Quiet sunlit medical college library desk with warm desk lamp, stacked reference books, and highlighters",
+    badge: "Steady Effort",
+    badgeColor: "#1e40af",
+    title: "Small Steps Create Big Results",
+    subtitle:
+      "Even one focused hour of study when you feel tired puts you ahead of yesterday.",
+    objectPosition: "50% 50%",
+  },
+  {
+    id: "microscope-biology-love",
+    type: "image",
+    src: "assets/carousel-microscope-lab.jpg",
+    alt: "Sunlit modern biology and pathology laboratory with a binocular optical microscope and stained glass slides",
+    badge: "Biology Love",
+    badgeColor: "#047857",
+    title: "Curiosity Makes Science Simple",
+    subtitle:
+      "Enjoy discovering how the human body works, and difficult Biology chapters become simple stories.",
+    objectPosition: "50% 45%",
+  },
+  {
+    id: "heartbeat-calm-mind",
+    type: "image",
+    src: "assets/carousel-heartbeat-monitor.jpg",
+    alt: "Calm softly lit clinical room with a clean heartbeat monitor waveform and stethoscope on the table",
+    badge: "Calm Mind",
+    badgeColor: "#0f766e",
+    title: "Stay Calm During Every Practice Test",
+    subtitle:
+      "Mistakes in practice tests are helpful guides. Review them patiently and grow stronger every week.",
+    objectPosition: "50% 55%",
+  },
+  {
+    id: "medical-campus-vision",
+    type: "image",
+    src: "assets/carousel-medical-campus.jpg",
+    alt: "Five happy Indian medical college students wearing white coats and stethoscopes on a sunny green campus lawn",
+    badge: "Medical Campus",
+    badgeColor: "#c2410c",
+    title: "Picture Yourself at Medical College",
+    subtitle:
+      "Hold that bright dream in your mind whenever a Physics numerical feels tough, and keep trying.",
+    objectPosition: "50% 26%",
+  },
+  {
+    id: "fresh-morning-study",
+    type: "image",
+    src: "assets/carousel-morning-study.jpg",
+    alt: "Morning sunlight falling over a clean white study desk with an open notebook, fountain pen, teacup, and plant",
+    badge: "Fresh Morning",
+    badgeColor: "#1e8e5a",
+    title: "Start Every Morning With Hope",
+    subtitle:
+      "You do not need to finish the whole syllabus in one day. Just finish today's planned topics cleanly.",
+    objectPosition: "50% 52%",
+  },
+  {
+    id: "chemistry-practice",
+    type: "image",
+    src: "assets/carousel-chemistry-lab.svg",
+    alt: "Medical chemistry laboratory glassware with bright emerald and blue solutions and molecular rings",
+    badge: "Chemistry Focus",
+    badgeColor: "#0d9488",
+    title: "Regular Revision Builds Confidence",
+    subtitle:
+      "Practice Chemistry formulas and reactions calmly step by step until solving questions feels natural.",
+    objectPosition: "50% 50%",
+  },
+  {
+    id: "kindness-and-care",
+    type: "image",
+    src: "assets/carousel-care-pulse.svg",
+    alt: "Medical stethoscope and glowing green heartbeat line representing compassionate healthcare",
+    badge: "Why You Study",
+    badgeColor: "#1d4ed8",
+    title: "Kindness and Hard Work Together",
+    subtitle:
+      "Your honest effort today will bring health, relief, and smiles to many families in the future.",
+    objectPosition: "50% 50%",
+  },
+  {
+    id: "quiet-evening-dedication",
+    type: "image",
+    src: "assets/carousel-night-dedication.svg",
+    alt: "Warm evening study lamp illuminating a stack of textbooks and an open notebook under a starry window",
+    badge: "Quiet Dedication",
+    badgeColor: "#4338ca",
+    title: "Hard Work Never Goes Wasted",
+    subtitle:
+      "Every peaceful evening revision session stays ready in your memory inside the examination hall, Tanisha Chandel.",
+    objectPosition: "50% 50%",
+  },
 ];
 
 // Clone the first slide at the end so the track always glides continuously from right to left.
@@ -48,8 +168,6 @@ export default function HeroCarousel({ overall }) {
   const [trackIndex, setTrackIndex] = useState(0);
   const [transitionEnabled, setTransitionEnabled] = useState(true);
   const timerRef = useRef(null);
-
-  const activeDotIndex = trackIndex % BASE_SLIDES.length;
 
   useEffect(() => {
     const prefersReducedMotion =
@@ -120,12 +238,6 @@ export default function HeroCarousel({ overall }) {
     restartAutoSlide();
   }
 
-  function handleSelectDot(index) {
-    setTransitionEnabled(true);
-    setTrackIndex(index);
-    restartAutoSlide();
-  }
-
   return (
     <section
       className="hero-carousel-section py-3 sm:py-4 d-print-none"
@@ -135,7 +247,7 @@ export default function HeroCarousel({ overall }) {
       <div className="tracker-container">
         <div className="carousel-frame relative overflow-hidden rounded-4 border border-[var(--border-subtle)] shadow-sm">
           <div
-            className="carousel-track flex h-[300px] sm:h-[290px] lg:h-[310px] w-full"
+            className="carousel-track flex h-[285px] sm:h-[290px] lg:h-[310px] w-full"
             style={{
               transform: `translate3d(-${trackIndex * 100}%, 0, 0)`,
               transition: transitionEnabled
@@ -163,7 +275,7 @@ export default function HeroCarousel({ overall }) {
                         decoding="async"
                         fetchPriority={index === 0 ? "high" : "low"}
                       />
-                      <div className="carousel-caption-overlay absolute inset-0 flex flex-col justify-end py-4 pb-11 sm:py-6 px-10 sm:px-16">
+                      <div className="carousel-caption-overlay absolute inset-0 flex flex-col justify-end py-4 sm:py-6 px-10 sm:px-16">
                         <div className="max-w-2xl">
                           <span
                             className="badge rounded-pill px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold text-white mb-1.5 sm:mb-2 shadow-xs"
@@ -181,7 +293,7 @@ export default function HeroCarousel({ overall }) {
                       </div>
                     </>
                   ) : (
-                    <div className="relative w-full h-full flex flex-col justify-center py-3.5 pb-11 sm:py-6 px-10 sm:px-16">
+                    <div className="relative w-full h-full flex flex-col justify-center py-4 sm:py-6 px-10 sm:px-16">
                       <img
                         src={slide.src}
                         alt=""
@@ -273,19 +385,6 @@ export default function HeroCarousel({ overall }) {
               <path d="m9 18 6-6-6-6" />
             </svg>
           </button>
-
-          <div className="carousel-controls-bar absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-pill">
-            {BASE_SLIDES.map((slide, index) => (
-              <button
-                key={slide.id}
-                type="button"
-                className={`carousel-dot ${index === activeDotIndex ? "is-active" : ""}`}
-                onClick={() => handleSelectDot(index)}
-                aria-label={`Show slide ${index + 1}: ${slide.badge}`}
-                aria-current={index === activeDotIndex ? "true" : undefined}
-              />
-            ))}
-          </div>
         </div>
       </div>
     </section>

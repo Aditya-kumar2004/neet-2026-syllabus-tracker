@@ -22,21 +22,31 @@ const MOTIVATION_QUOTES = [
   "Hard work done quietly every day brings proud results on examination day.",
 ];
 
+const QUOTE_BACKDROPS = [
+  { src: "assets/carousel-doctor.jpg", objectPosition: "50% 24%" },
+  { src: "assets/carousel-study-desk.jpg", objectPosition: "50% 50%" },
+  { src: "assets/carousel-hospital-hall.jpg", objectPosition: "50% 24%" },
+  { src: "assets/carousel-operation.jpg", objectPosition: "50% 35%" },
+  { src: "assets/carousel-medical-library.jpg", objectPosition: "50% 50%" },
+  { src: "assets/carousel-microscope-lab.jpg", objectPosition: "50% 45%" },
+  { src: "assets/carousel-heartbeat-monitor.jpg", objectPosition: "50% 55%" },
+  { src: "assets/carousel-medical-campus.jpg", objectPosition: "50% 26%" },
+  { src: "assets/carousel-morning-study.jpg", objectPosition: "50% 52%" },
+  { src: "assets/carousel-chemistry-lab.svg", objectPosition: "50% 50%" },
+  { src: "assets/carousel-care-pulse.svg", objectPosition: "50% 50%" },
+  { src: "assets/carousel-night-dedication.svg", objectPosition: "50% 50%" },
+];
+
 const QUOTE_TRACK_ITEMS = [
   ...MOTIVATION_QUOTES.map((text, idx) => ({
     id: `quote-${idx}`,
     text,
-    src:
-      idx % 2 === 0
-        ? "assets/carousel-doctor.jpg"
-        : "assets/carousel-operation.jpg",
-    objectPosition: idx % 2 === 0 ? "50% 24%" : "50% 35%",
+    ...QUOTE_BACKDROPS[idx % QUOTE_BACKDROPS.length],
   })),
   {
     id: "quote-loop-clone",
     text: MOTIVATION_QUOTES[0],
-    src: "assets/carousel-doctor.jpg",
-    objectPosition: "50% 24%",
+    ...QUOTE_BACKDROPS[0],
   },
 ];
 

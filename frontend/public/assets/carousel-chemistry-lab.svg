@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" role="img" aria-label="Modern medical chemistry laboratory flasks and molecular structure">
+  <defs>
+    <linearGradient id="chemBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06283d" />
+      <stop offset="48%" stop-color="#0b4f6c" />
+      <stop offset="100%" stop-color="#065f46" />
+    </linearGradient>
+    <radialGradient id="chemGlowA" cx="72%" cy="38%" r="48%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="chemGlowB" cx="25%" cy="62%" r="42%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="flaskLiquidA" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#0d9488" stop-opacity="0.96" />
+    </linearGradient>
+    <linearGradient id="flaskLiquidB" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0.95" />
+    </linearGradient>
+    <linearGradient id="glassShine" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="675" fill="url(#chemBg)" />
+  <rect width="1200" height="675" fill="url(#chemGlowA)" />
+  <rect width="1200" height="675" fill="url(#chemGlowB)" />
+
+  <!-- Subtle glass workbench surface -->
+  <rect x="0" y="515" width="1200" height="160" fill="#041c2c" opacity="0.55" />
+  <line x1="0" y1="515" x2="1200" y2="515" stroke="#99f6e4" stroke-opacity="0.28" stroke-width="2" />
+
+  <!-- Organic chemistry aromatic ring lattice -->
+  <g transform="translate(155, 110)" stroke="#a7f3d0" stroke-opacity="0.34" stroke-width="3" fill="none">
+    <polygon points="75,0 140,38 140,112 75,150 10,112 10,38" />
+    <circle cx="75" cy="75" r="42" stroke-dasharray="10 8" stroke-opacity="0.4" />
+    <polygon points="205,75 270,113 270,187 205,225 140,187 140,113" />
+    <circle cx="10" cy="38" r="8" fill="#34d399" fill-opacity="0.65" stroke="none" />
+    <circle cx="140" cy="38" r="8" fill="#60a5fa" fill-opacity="0.65" stroke="none" />
+    <circle cx="270" cy="113" r="8" fill="#34d399" fill-opacity="0.65" stroke="none" />
+    <circle cx="205" cy="225" r="8" fill="#38bdf8" fill-opacity="0.65" stroke="none" />
+    <line x1="140" y1="38" x2="205" y2="0" />
+    <circle cx="205" cy="0" r="10" fill="#fde68a" fill-opacity="0.7" stroke="none" />
+  </g>
+
+  <!-- Large Erlenmeyer flask on right -->
+  <g transform="translate(755, 145)">
+    <path d="M98,0 L162,0 L162,115 L254,322 C263,343 248,366 225,366 L35,366 C12,366 -3,343 6,322 L98,115 Z"
+          fill="url(#glassShine)" stroke="#e0f2fe" stroke-opacity="0.6" stroke-width="3.5" />
+    <path d="M48,236 L212,236 L250,322 C257,339 245,358 225,358 L35,358 C15,358 3,339 10,322 Z"
+          fill="url(#flaskLiquidA)" />
+    <ellipse cx="130" cy="236" rx="82" ry="11" fill="#5eead4" fill-opacity="0.65" />
+    <rect x="90" y="-10" width="80" height="14" rx="7" fill="#e0f2fe" fill-opacity="0.75" />
+    <circle cx="95" cy="306" r="8" fill="#ffffff" fill-opacity="0.45" />
+    <circle cx="156" cy="285" r="6" fill="#ffffff" fill-opacity="0.45" />
+    <circle cx="130" cy="325" r="11" fill="#ffffff" fill-opacity="0.32" />
+    <line x1="112" y1="138" x2="54" y2="278" stroke="#ffffff" stroke-opacity="0.36" stroke-width="6" stroke-linecap="round" />
+  </g>
+
+  <!-- Volumetric round flask beside it -->
+  <g transform="translate(565, 235)">
+    <path d="M74,0 L116,0 L116,105 C158,123 186,164 186,210 C186,262 145,280 95,280 C45,280 4,262 4,210 C4,164 32,123 74,105 Z"
+          fill="url(#glassShine)" stroke="#dbeafe" stroke-opacity="0.6" stroke-width="3" />
+    <path d="M12,188 C30,178 160,178 178,188 C184,242 145,274 95,274 C45,274 6,242 12,188 Z"
+          fill="url(#flaskLiquidB)" />
+    <ellipse cx="95" cy="186" rx="83" ry="10" fill="#93c5fd" fill-opacity="0.6" />
+    <rect x="68" y="-8" width="54" height="12" rx="6" fill="#dbeafe" fill-opacity="0.75" />
+    <circle cx="74" cy="230" r="6" fill="#ffffff" fill-opacity="0.45" />
+    <circle cx="122" cy="244" r="8" fill="#ffffff" fill-opacity="0.35" />
+  </g>
+
+  <!-- Floating molecular orbital emblem top right -->
+  <g transform="translate(1035, 130)" stroke="#6ee7b7" stroke-opacity="0.38" stroke-width="2" fill="none">
+    <ellipse cx="0" cy="0" rx="68" ry="24" transform="rotate(28)" />
+    <ellipse cx="0" cy="0" rx="68" ry="24" transform="rotate(-28)" />
+    <ellipse cx="0" cy="0" rx="68" ry="24" transform="rotate(88)" />
+    <circle cx="0" cy="0" r="10" fill="#34d399" fill-opacity="0.78" stroke="none" />
+  </g>
+</svg>

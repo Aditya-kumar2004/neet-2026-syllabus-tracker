@@ -42,7 +42,7 @@ A personal study tracking web application built for **Tanisha Chandel** to track
 - **Student Header and Theme-Aware Artwork**: Bright shining green **Student: Tanisha Chandel** badge with circular doctor avatar (`student-avatar.png`), paired with a crisp bright-white doctor and stethoscope clinical illustration (`section-banner-light-bg.jpg`) in white theme and a glowing wave and DNA banner (`section-banner-bg.jpg`) in pure-black dark theme.
 - **Always-Visible Sticky Progress Bar**: Live overall percentage, completed count (`X of 610 topics completed`), separate revision count, rainbow progress bar, and clickable subject chips.
 - **Dashboard Summary Cards**: Circular progress rings for **Physics**, **Chemistry**, and **Biology**, **Next up to study** jump card, optional **Days to examination** countdown, collapsible **How to use this tracker** guide, and full completion banner.
-- **Medical Inspiration Carousel and Quotes**: Automatic right-to-left sliding carousel across **Doctor Vision** (`carousel-doctor.jpg`), **Medical Excellence** (`carousel-operation.jpg`), and **NEET (UG) 2026 Target** (`section-banner-bg.jpg`), plus automatic right-to-left sliding **Daily Study Motivation** cards.
+- **Medical Inspiration Carousel and Quotes**: Automatic right-to-left sliding carousel across **13 motivational medical and study slides** (hospital, doctor vision, medical campus, study desk, laboratory, library, morning focus, and **NEET (UG) 2026 Target**), plus automatic right-to-left sliding **Daily Study Motivation** cards.
 - **Live Clock Watch, Alarm, and Test Timer**: Live moving analog watch, digital clock, scheduled time-of-day alarm, and countdown test timer (`180 Minutes`, `60 Minutes`, `30 Minutes`, or custom minutes) with Web Audio chimes.
 - **Practice Test Marks Tracker**: Click **Test Given** to record **Physics**, **Chemistry**, and **Biology** marks with automatic date and time stamps, browse past scores in the **Saved Practice Tests Dropdown**, and view **Latest Score**, **Highest Score**, **Average Score**, and **Recent Test Progression**.
 - **Visual Unit Roadmap**: Connected vertical timeline showing **Not started**, **In progress**, and **Completed** unit nodes, with two checkboxes (**Completed** and **Revised**) per topic.
@@ -70,14 +70,23 @@ frontend/
   README.md
   public/
     assets/
-      favicon.png                (circular 128x128 National Testing Agency tab icon)
-      nta-logo.png               (National Testing Agency logo, replaceable anytime)
-      carousel-doctor.jpg        (high-resolution doctor image for carousel and quotes)
-      carousel-operation.jpg     (high-resolution operation theatre image)
+      favicon.png                  (circular 128x128 National Testing Agency tab icon)
+      nta-logo.png                 (National Testing Agency logo, replaceable anytime)
+      carousel-doctor.jpg          (doctor inspiration portrait)
+      carousel-operation.jpg       (operation theatre excellence scene)
+      carousel-study-desk.jpg      (sunlit study desk with stethoscope and anatomy book)
+      carousel-hospital-hall.jpg   (Indian doctors walking in sunlit hospital corridor)
+      carousel-medical-library.jpg (quiet medical library study desk)
+      carousel-microscope-lab.jpg  (biology optical microscope laboratory)
+      carousel-heartbeat-monitor.jpg (clinical monitor and stethoscope scene)
+      carousel-medical-campus.jpg  (Indian medical students on sunny campus lawn)
+      carousel-morning-study.jpg   (morning desk, notebook, and jasmine plant)
+      carousel-chemistry-lab.svg   (chemistry flasks and molecular vector scene)
+      carousel-care-pulse.svg      (stethoscope and heartbeat wave vector scene)
+      carousel-night-dedication.svg (evening study lamp dedication vector scene)
       section-banner-bg.jpg        (dark-mode medical wave and DNA banner background)
       section-banner-light-bg.jpg  (light-mode doctor, stethoscope, pulse, and DNA background)
-      student-avatar.png         (circular doctor avatar for Tanisha Chandel)
-      neet-logo.png              (optional: place official NEET logo image here)
+      student-avatar.png           (circular doctor avatar for Tanisha Chandel)
   src/
     App.jsx
     main.jsx

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" role="img" aria-label="Evening study lamp and medical textbook dedication scene">
+  <defs>
+    <linearGradient id="nightSky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d24" />
+      <stop offset="55%" stop-color="#172554" />
+      <stop offset="100%" stop-color="#1e1b4b" />
+    </linearGradient>
+    <linearGradient id="lampBeam" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.62" />
+      <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="lampBulbGlow" cx="76%" cy="24%" r="36%">
+      <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.58" />
+      <stop offset="100%" stop-color="#fef3c7" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="675" fill="url(#nightSky)" />
+  <rect width="1200" height="675" fill="url(#lampBulbGlow)" />
+
+  <!-- Window starry night glow on upper left -->
+  <g fill="#e0f2fe" fill-opacity="0.65">
+    <circle cx="140" cy="95" r="2.5" />
+    <circle cx="220" cy="145" r="2" />
+    <circle cx="310" cy="80" r="3" />
+    <circle cx="430" cy="130" r="2" />
+    <circle cx="540" cy="70" r="2.5" />
+    <circle cx="190" cy="210" r="1.8" />
+    <circle cx="640" cy="120" r="2" />
+  </g>
+  <path d="M275,90 A36,36 0 1,0 322,140 A28,28 0 1,1 275,90 Z" fill="#fef08a" fill-opacity="0.72" />
+
+  <!-- Study desk top -->
+  <rect x="0" y="510" width="1200" height="165" fill="#0f172a" />
+  <line x1="0" y1="510" x2="1200" y2="510" stroke="#94a3b8" stroke-opacity="0.25" stroke-width="2" />
+
+  <!-- Warm lamp light beam cone -->
+  <polygon points="875,180 995,180 1165,510 565,510" fill="url(#lampBeam)" />
+
+  <!-- Desk lamp silhouette on right -->
+  <g stroke="#cbd5e1" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M1010,510 L1010,335 L955,165" stroke-width="10" />
+    <rect x="945" y="498" width="130" height="14" rx="7" fill="#94a3b8" stroke="none" />
+  </g>
+  <path d="M870,185 L995,185 L968,125 C960,110 908,110 898,125 Z" fill="#1e293b" stroke="#e2e8f0" stroke-width="3" />
+  <ellipse cx="932" cy="185" rx="52" ry="8" fill="#fef08a" />
+
+  <!-- Stack of NEET textbooks + glowing open notebook under light -->
+  <g transform="translate(655, 428)">
+    <rect x="0" y="48" width="230" height="34" rx="6" fill="#1d4ed8" />
+    <rect x="14" y="16" width="205" height="32" rx="6" fill="#059669" />
+    <rect x="30" y="-12" width="175" height="28" rx="6" fill="#ea580c" />
+    <path d="M210,16 L245,16 L245,48" fill="none" stroke="#a7f3d0" stroke-width="3" />
+  </g>
+
+  <!-- Open study notebook cleanly lit beside books -->
+  <g transform="translate(925, 466)">
+    <path d="M0,44 L78,24 L156,44 L156,10 L78,-8 L0,10 Z" fill="#fefce8" />
+    <line x1="78" y1="-8" x2="78" y2="24" stroke="#cbd5e1" stroke-width="2" />
+    <line x1="16" y1="16" x2="64" y2="6" stroke="#64748b" stroke-width="2" stroke-opacity="0.45" />
+    <line x1="16" y1="26" x2="64" y2="16" stroke="#64748b" stroke-width="2" stroke-opacity="0.45" />
+    <line x1="92" y1="6" x2="140" y2="16" stroke="#64748b" stroke-width="2" stroke-opacity="0.45" />
+    <line x1="92" y1="16" x2="140" y2="26" stroke="#64748b" stroke-width="2" stroke-opacity="0.45" />
+  </g>
+</svg>

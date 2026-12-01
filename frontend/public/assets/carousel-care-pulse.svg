@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" role="img" aria-label="Medical care stethoscope and heartbeat pulse illustration">
+  <defs>
+    <linearGradient id="careBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="50%" stop-color="#1e3a8a" />
+      <stop offset="100%" stop-color="#0f766e" />
+    </linearGradient>
+    <radialGradient id="careHalo" cx="70%" cy="46%" r="44%">
+      <stop offset="0%" stop-color="#5eead4" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#5eead4" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="pulseStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.15" />
+      <stop offset="45%" stop-color="#4ade80" stop-opacity="0.95" />
+      <stop offset="75%" stop-color="#a7f3d0" stop-opacity="1" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.2" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="675" fill="url(#careBg)" />
+  <rect width="1200" height="675" fill="url(#careHalo)" />
+
+  <!-- Subtle clinical grid lines -->
+  <g stroke="#93c5fd" stroke-opacity="0.09" stroke-width="1">
+    <line x1="0" y1="135" x2="1200" y2="135" />
+    <line x1="0" y1="270" x2="1200" y2="270" />
+    <line x1="0" y1="405" x2="1200" y2="405" />
+    <line x1="0" y1="540" x2="1200" y2="540" />
+    <line x1="240" y1="0" x2="240" y2="675" />
+    <line x1="480" y1="0" x2="480" y2="675" />
+    <line x1="720" y1="0" x2="720" y2="675" />
+    <line x1="960" y1="0" x2="960" y2="675" />
+  </g>
+
+  <!-- Glowing heartbeat waveform -->
+  <path d="M0,375 L340,375 L385,375 L415,318 L445,425 L485,188 L525,472 L560,295 L590,375 L730,375 L765,332 L795,412 L832,202 L870,455 L905,312 L935,375 L1200,375"
+        fill="none" stroke="url(#pulseStroke)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Clean medical stethoscope emblem on right -->
+  <g transform="translate(765, 115)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="155" cy="195" r="145" fill="#ffffff" fill-opacity="0.06" stroke="#99f6e4" stroke-opacity="0.24" stroke-width="2" />
+    <path d="M90,65 L90,155 C90,218 220,218 220,155 L220,65" stroke="#e2e8f0" stroke-width="11" />
+    <circle cx="84" cy="58" r="11" fill="#f8fafc" />
+    <circle cx="226" cy="58" r="11" fill="#f8fafc" />
+    <path d="M155,204 L155,288 C155,342 238,342 238,295 L238,255" stroke="#38bdf8" stroke-width="10" />
+    <circle cx="238" cy="236" r="24" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4" />
+    <circle cx="238" cy="236" r="11" fill="#0f766e" />
+  </g>
+
+  <!-- Soft translucent medical cross accent on upper left -->
+  <g transform="translate(115, 95)" fill="#93c5fd" fill-opacity="0.16">
+    <rect x="42" y="0" width="36" height="120" rx="12" />
+    <rect x="0" y="42" width="120" height="36" rx="12" />
+  </g>
+</svg>
