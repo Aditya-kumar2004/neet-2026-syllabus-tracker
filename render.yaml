@@ -32,6 +32,10 @@ services:
         sync: false
       - key: SMTP_FROM_NAME
         value: NEET (UG) 2026 Study Tracker
+      - key: MAIL_WEBHOOK_URL
+        sync: false
+      - key: MAIL_WEBHOOK_SECRET
+        sync: false
       - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM_EMAIL

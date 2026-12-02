@@ -21,6 +21,15 @@ function getFromName() {
   ).trim();
 }
 
+function getWebhookUrl() {
+  return String(process.env.MAIL_WEBHOOK_URL || "").trim();
+}
+
+function isWebhookConfigured() {
+  const url = getWebhookUrl();
+  return url.startsWith("https://") || url.startsWith("http://");
+}
+
 function isBrevoConfigured() {
   return Boolean(String(process.env.BREVO_API_KEY || "").trim() && getFromEmail());
 }
@@ -33,7 +42,7 @@ function isSmtpConfigured() {
 }
 
 function isMailerConfigured() {
-  return isBrevoConfigured() || isSmtpConfigured();
+  return isWebhookConfigured() || isBrevoConfigured() || isSmtpConfigured();
 }
 
 function getTransporter() {
@@ -81,6 +90,11 @@ function getTransporter() {
 }
 
 async function warmMailerPool() {
+  if (isWebhookConfigured()) {
+    console.log("HTTPS Mail Relay webhook ready (port 443).");
+    return true;
+  }
+
   if (isBrevoConfigured()) {
     console.log(
       `Brevo HTTPS email API ready (port 443, sender=${getFromEmail()}).`,
@@ -159,6 +173,59 @@ function buildBrandedEmailShell({
   </div>`;
 }
 
+async function sendViaWebhook({ to, subject, html, text, replyTo }, fetchImpl = fetch) {
+  const webhookUrl = getWebhookUrl();
+  if (!webhookUrl) {
+    const err = new Error("MAIL_WEBHOOK_URL is not configured.");
+    err.code = "SMTP_NOT_CONFIGURED";
+    throw err;
+  }
+
+  const res = await fetchImpl(webhookUrl, {
+    method: "POST",
+    redirect: "follow",
+    headers: {
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      secret: String(process.env.MAIL_WEBHOOK_SECRET || "").trim(),
+      fromName: getFromName(),
+      to: String(to || "").trim(),
+      subject: String(subject || ""),
+      html: html || "",
+      text: text || "",
+      replyTo: replyTo ? String(replyTo).trim() : "",
+    }),
+    signal:
+      typeof AbortSignal !== "undefined" && AbortSignal.timeout
+        ? AbortSignal.timeout(15000)
+        : undefined,
+  });
+
+  const rawText = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(rawText);
+  } catch {
+    throw new Error(
+      `Mail relay webhook returned non-JSON (HTTP ${res.status}). Check Apps Script deployment access is set to "Anyone".`,
+    );
+  }
+
+  if (!res.ok || data?.ok === false) {
+    const detail = data?.error || data?.message || `HTTP ${res.status}`;
+    throw new Error(`Mail relay webhook failed: ${detail}`);
+  }
+
+  console.info(
+    `[Mailer:Webhook] Email accepted for ${to} | remainingQuota=${data?.remainingQuota ?? "n/a"}`,
+  );
+  return {
+    transport: "webhook",
+    remainingQuota: data?.remainingQuota ?? null,
+  };
+}
+
 async function sendViaBrevoApi({ to, subject, html, text, replyTo }, fetchImpl = fetch) {
   const apiKey = String(process.env.BREVO_API_KEY || "").trim();
   const fromEmail = getFromEmail();
@@ -211,6 +278,10 @@ async function sendViaBrevoApi({ to, subject, html, text, replyTo }, fetchImpl =
 }
 
 async function sendMail({ to, subject, html, text, replyTo }) {
+  if (isWebhookConfigured()) {
+    return sendViaWebhook({ to, subject, html, text, replyTo });
+  }
+
   if (isBrevoConfigured()) {
     return sendViaBrevoApi({ to, subject, html, text, replyTo });
   }
@@ -662,6 +733,7 @@ module.exports = {
   isMailerConfigured,
   warmMailerPool,
   sendMail,
+  sendViaWebhook,
   sendViaBrevoApi,
   sendRegistrationOtpEmail,
   sendForgotPasswordOtpEmail,

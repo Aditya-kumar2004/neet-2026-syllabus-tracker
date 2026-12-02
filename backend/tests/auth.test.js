@@ -22,6 +22,7 @@ const {
 } = require("../src/middleware/auth");
 const {
   isMailerConfigured,
+  sendViaWebhook,
   sendViaBrevoApi,
 } = require("../src/services/mailer");
 
@@ -447,6 +448,78 @@ test("Brevo HTTPS mailer sends OTP payloads via port 443 REST API and reports co
     else process.env.BREVO_API_KEY = prevBrevo;
     if (prevFrom === undefined) delete process.env.MAIL_FROM_EMAIL;
     else process.env.MAIL_FROM_EMAIL = prevFrom;
+    if (prevUser === undefined) delete process.env.SMTP_USER;
+    else process.env.SMTP_USER = prevUser;
+    if (prevPass === undefined) delete process.env.SMTP_PASS;
+    else process.env.SMTP_PASS = prevPass;
+  }
+});
+
+test("HTTPS Gmail relay webhook delivers payloads and catches non-JSON deployment permission errors", async () => {
+  const prevUrl = process.env.MAIL_WEBHOOK_URL;
+  const prevSecret = process.env.MAIL_WEBHOOK_SECRET;
+  const prevBrevo = process.env.BREVO_API_KEY;
+  const prevUser = process.env.SMTP_USER;
+  const prevPass = process.env.SMTP_PASS;
+
+  try {
+    process.env.MAIL_WEBHOOK_URL = "https://script.google.com/macros/s/demo/exec";
+    process.env.MAIL_WEBHOOK_SECRET = "relay-secret-123";
+    delete process.env.BREVO_API_KEY;
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+
+    assert.equal(isMailerConfigured(), true);
+
+    let capturedBody = null;
+    const res = await sendViaWebhook(
+      {
+        to: "student@example.com",
+        subject: "Verify OTP",
+        html: "<b>654321</b>",
+        text: "654321",
+        replyTo: "help@example.com",
+      },
+      async (url, opts) => {
+        assert.equal(url, "https://script.google.com/macros/s/demo/exec");
+        assert.equal(opts.redirect, "follow");
+        capturedBody = JSON.parse(opts.body);
+        return {
+          ok: true,
+          status: 200,
+          async text() {
+            return JSON.stringify({ ok: true, remainingQuota: 98 });
+          },
+        };
+      },
+    );
+
+    assert.equal(capturedBody.secret, "relay-secret-123");
+    assert.equal(capturedBody.to, "student@example.com");
+    assert.equal(capturedBody.replyTo, "help@example.com");
+    assert.equal(res.transport, "webhook");
+    assert.equal(res.remainingQuota, 98);
+
+    await assert.rejects(
+      sendViaWebhook(
+        { to: "student@example.com", subject: "OTP", text: "123456" },
+        async () => ({
+          ok: true,
+          status: 200,
+          async text() {
+            return "<html>Sign in - Google Accounts</html>";
+          },
+        }),
+      ),
+      /access is set to "Anyone"/,
+    );
+  } finally {
+    if (prevUrl === undefined) delete process.env.MAIL_WEBHOOK_URL;
+    else process.env.MAIL_WEBHOOK_URL = prevUrl;
+    if (prevSecret === undefined) delete process.env.MAIL_WEBHOOK_SECRET;
+    else process.env.MAIL_WEBHOOK_SECRET = prevSecret;
+    if (prevBrevo === undefined) delete process.env.BREVO_API_KEY;
+    else process.env.BREVO_API_KEY = prevBrevo;
     if (prevUser === undefined) delete process.env.SMTP_USER;
     else process.env.SMTP_USER = prevUser;
     if (prevPass === undefined) delete process.env.SMTP_PASS;
