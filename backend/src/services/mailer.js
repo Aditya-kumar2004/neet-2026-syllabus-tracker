@@ -11,12 +11,37 @@ function getPublicSiteUrl() {
   return "https://neetsyllabus.vercel.app";
 }
 
+function getFromEmail() {
+  return String(process.env.MAIL_FROM_EMAIL || process.env.SMTP_USER || "").trim();
+}
+
+function getFromName() {
+  return String(
+    process.env.SMTP_FROM_NAME || "NEET (UG) 2026 Study Tracker",
+  ).trim();
+}
+
+function isBrevoConfigured() {
+  return Boolean(String(process.env.BREVO_API_KEY || "").trim() && getFromEmail());
+}
+
+function isSmtpConfigured() {
+  return Boolean(
+    String(process.env.SMTP_USER || "").trim() &&
+      String(process.env.SMTP_PASS || "").trim(),
+  );
+}
+
+function isMailerConfigured() {
+  return isBrevoConfigured() || isSmtpConfigured();
+}
+
 function getTransporter() {
   const user = String(process.env.SMTP_USER || "").trim();
   const pass = String(process.env.SMTP_PASS || "").trim();
   if (!user || !pass) {
     const err = new Error(
-      "Nodemailer SMTP credentials (SMTP_USER and SMTP_PASS) are not configured in backend/.env.",
+      "Email delivery credentials (BREVO_API_KEY or SMTP_USER/SMTP_PASS) are not configured.",
     );
     err.code = "SMTP_NOT_CONFIGURED";
     throw err;
@@ -56,6 +81,13 @@ function getTransporter() {
 }
 
 async function warmMailerPool() {
+  if (isBrevoConfigured()) {
+    console.log(
+      `Brevo HTTPS email API ready (port 443, sender=${getFromEmail()}).`,
+    );
+    return true;
+  }
+
   try {
     const transporter = getTransporter();
     await transporter.verify();
@@ -127,11 +159,64 @@ function buildBrandedEmailShell({
   </div>`;
 }
 
+async function sendViaBrevoApi({ to, subject, html, text, replyTo }, fetchImpl = fetch) {
+  const apiKey = String(process.env.BREVO_API_KEY || "").trim();
+  const fromEmail = getFromEmail();
+  if (!apiKey || !fromEmail) {
+    const err = new Error(
+      "Brevo HTTPS API requires BREVO_API_KEY and a verified sender email (MAIL_FROM_EMAIL or SMTP_USER).",
+    );
+    err.code = "SMTP_NOT_CONFIGURED";
+    throw err;
+  }
+
+  const payload = {
+    sender: {
+      name: getFromName(),
+      email: fromEmail,
+    },
+    to: [{ email: String(to || "").trim() }],
+    subject: String(subject || ""),
+    htmlContent: html || undefined,
+    textContent: text || undefined,
+  };
+  if (replyTo) {
+    payload.replyTo = { email: String(replyTo).trim() };
+  }
+
+  const res = await fetchImpl("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+      "api-key": apiKey,
+    },
+    body: JSON.stringify(payload),
+    signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = data?.message || data?.code || `HTTP ${res.status}`;
+    throw new Error(`Brevo email API failed: ${detail}`);
+  }
+
+  console.info(
+    `[Mailer:Brevo] Email accepted for ${to} | messageId=${data?.messageId || "n/a"}`,
+  );
+  return {
+    transport: "brevo",
+    messageId: data?.messageId || null,
+  };
+}
+
 async function sendMail({ to, subject, html, text, replyTo }) {
+  if (isBrevoConfigured()) {
+    return sendViaBrevoApi({ to, subject, html, text, replyTo });
+  }
+
   const transporter = getTransporter();
-  const fromName = String(
-    process.env.SMTP_FROM_NAME || "NEET (UG) 2026 Study Tracker",
-  ).trim();
+  const fromName = getFromName();
   const fromEmail = String(process.env.SMTP_USER || "").trim();
 
   const mailOptions = {
@@ -574,7 +659,10 @@ async function sendAdminFeedbackReplyEmail({
 }
 
 module.exports = {
+  isMailerConfigured,
   warmMailerPool,
+  sendMail,
+  sendViaBrevoApi,
   sendRegistrationOtpEmail,
   sendForgotPasswordOtpEmail,
   sendStudyTargetReminderEmail,

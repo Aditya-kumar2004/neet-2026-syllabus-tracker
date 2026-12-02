@@ -20,6 +20,10 @@ const {
   BLOCKED_ACCOUNT_MESSAGE,
   requireAdmin,
 } = require("../src/middleware/auth");
+const {
+  isMailerConfigured,
+  sendViaBrevoApi,
+} = require("../src/services/mailer");
 
 function createMockOtpPool() {
   const rows = [];
@@ -376,4 +380,76 @@ test("Admin guard rejects student role with 403 and permits admin role cleanly",
   });
   assert.equal(adminAllowed, true);
   assert.match(BLOCKED_ACCOUNT_MESSAGE, /Contact page/i);
+});
+
+test("Brevo HTTPS mailer sends OTP payloads via port 443 REST API and reports configuration status", async () => {
+  const prevBrevo = process.env.BREVO_API_KEY;
+  const prevFrom = process.env.MAIL_FROM_EMAIL;
+  const prevUser = process.env.SMTP_USER;
+  const prevPass = process.env.SMTP_PASS;
+
+  try {
+    process.env.BREVO_API_KEY = "xkeysib-test-token";
+    process.env.MAIL_FROM_EMAIL = "sender@example.com";
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+
+    assert.equal(isMailerConfigured(), true);
+
+    let capturedUrl = "";
+    let capturedOpts = null;
+    const result = await sendViaBrevoApi(
+      {
+        to: "student@example.com",
+        subject: "OTP Test",
+        html: "<p>123456</p>",
+        text: "123456",
+        replyTo: "support@example.com",
+      },
+      async (url, opts) => {
+        capturedUrl = url;
+        capturedOpts = opts;
+        return {
+          ok: true,
+          status: 201,
+          async json() {
+            return { messageId: "<brevo-msg-1>" };
+          },
+        };
+      },
+    );
+
+    assert.equal(capturedUrl, "https://api.brevo.com/v3/smtp/email");
+    assert.equal(capturedOpts.method, "POST");
+    assert.equal(capturedOpts.headers["api-key"], "xkeysib-test-token");
+    const parsedBody = JSON.parse(capturedOpts.body);
+    assert.equal(parsedBody.sender.email, "sender@example.com");
+    assert.deepEqual(parsedBody.to, [{ email: "student@example.com" }]);
+    assert.equal(parsedBody.replyTo.email, "support@example.com");
+    assert.equal(result.transport, "brevo");
+    assert.equal(result.messageId, "<brevo-msg-1>");
+
+    await assert.rejects(
+      sendViaBrevoApi(
+        { to: "student@example.com", subject: "Fail", text: "hi" },
+        async () => ({
+          ok: false,
+          status: 401,
+          async json() {
+            return { message: "Invalid API key" };
+          },
+        }),
+      ),
+      /Brevo email API failed: Invalid API key/,
+    );
+  } finally {
+    if (prevBrevo === undefined) delete process.env.BREVO_API_KEY;
+    else process.env.BREVO_API_KEY = prevBrevo;
+    if (prevFrom === undefined) delete process.env.MAIL_FROM_EMAIL;
+    else process.env.MAIL_FROM_EMAIL = prevFrom;
+    if (prevUser === undefined) delete process.env.SMTP_USER;
+    else process.env.SMTP_USER = prevUser;
+    if (prevPass === undefined) delete process.env.SMTP_PASS;
+    else process.env.SMTP_PASS = prevPass;
+  }
 });

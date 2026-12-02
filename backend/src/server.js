@@ -37,6 +37,14 @@ app.use(
 
 app.use(express.json({ limit: "2mb" }));
 
+app.get("/", (req, res) => {
+  res.status(200).json({
+    ok: true,
+    service: "NEET (UG) 2026 Backend API",
+    health: "/api/health",
+  });
+});
+
 app.get("/api/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");

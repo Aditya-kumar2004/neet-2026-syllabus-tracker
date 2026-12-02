@@ -1,6 +1,7 @@
 const cron = require("node-cron");
 const { pool } = require("../db/pool");
 const {
+  isMailerConfigured,
   sendStudyTargetReminderEmail,
   sendPreStartTargetReminderEmail,
 } = require("../services/mailer");
@@ -89,7 +90,7 @@ async function runMorningReminderSweep(now = new Date(), deps = {}) {
   const smtpReady =
     typeof deps.smtpConfigured === "boolean"
       ? deps.smtpConfigured
-      : Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+      : isMailerConfigured();
   if (!smtpReady) {
     return { sentUsers: 0 };
   }
@@ -166,7 +167,7 @@ async function runPreStartReminderSweep(now = new Date(), deps = {}) {
   const smtpReady =
     typeof deps.smtpConfigured === "boolean"
       ? deps.smtpConfigured
-      : Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+      : isMailerConfigured();
   if (!smtpReady) {
     return { sentUsers: 0 };
   }
