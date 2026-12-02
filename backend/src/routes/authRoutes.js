@@ -90,7 +90,8 @@ router.post("/register", async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    if (existingRes.rows.length === 0) {
+    const isNewPendingUser = existingRes.rows.length === 0;
+    if (isNewPendingUser) {
       await pool.query(
         `INSERT INTO users (first_name, last_name, email, phone, location, password_hash, is_verified)
          VALUES ($1, $2, $3, $4, $5, $6, FALSE)`,
@@ -119,6 +120,14 @@ router.post("/register", async (req, res) => {
         expiresMinutes,
       });
     } catch (mailErr) {
+      if (isNewPendingUser) {
+        await pool.query(`DELETE FROM email_otps WHERE email = $1 AND purpose = 'register'`, [
+          email,
+        ]);
+        await pool.query(`DELETE FROM users WHERE email = $1 AND is_verified = FALSE`, [
+          email,
+        ]);
+      }
       return handleMailError(res, mailErr);
     }
 
@@ -292,7 +301,7 @@ router.post("/login", async (req, res) => {
       [email],
     );
 
-    if (userRes.rows.length === 0) {
+    if (userRes.rows.length === 0 || !userRes.rows[0].is_verified) {
       return res.status(404).json({
         ok: false,
         code: "ACCOUNT_NOT_FOUND",
@@ -303,14 +312,6 @@ router.post("/login", async (req, res) => {
     }
 
     const user = userRes.rows[0];
-    const passwordMatches = await bcrypt.compare(password, user.password_hash);
-    if (!passwordMatches) {
-      return res.status(401).json({
-        ok: false,
-        error: "Invalid email address or password.",
-      });
-    }
-
     if (user.is_blocked) {
       return res.status(403).json({
         ok: false,
@@ -321,29 +322,11 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    if (!user.is_verified) {
-      const { otp, expiresMinutes, maxAttempts } = await createOtpRecord(pool, {
-        email,
-        purpose: "register",
-      });
-      try {
-        await sendRegistrationOtpEmail({
-          to: email,
-          fullName: `${user.first_name} ${user.last_name}`.trim(),
-          otp,
-          expiresMinutes,
-        });
-      } catch (mailErr) {
-        return handleMailError(res, mailErr);
-      }
-
-      return res.status(403).json({
+    const passwordMatches = await bcrypt.compare(password, user.password_hash);
+    if (!passwordMatches) {
+      return res.status(401).json({
         ok: false,
-        needsVerification: true,
-        email,
-        maxAttempts,
-        error:
-          "Your email is not verified yet. A fresh 6-digit OTP has been sent to your email.",
+        error: "Invalid email address or password.",
       });
     }
 
@@ -377,7 +360,7 @@ router.post("/forgot-password/request-otp", async (req, res) => {
       [email],
     );
 
-    if (userRes.rows.length === 0) {
+    if (userRes.rows.length === 0 || !userRes.rows[0].is_verified) {
       return res.status(404).json({
         ok: false,
         error: "No registered account was found with that email address.",

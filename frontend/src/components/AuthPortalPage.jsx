@@ -182,22 +182,22 @@ export default function AuthPortalPage({
         setBlockedNotice(msg);
         setLoginErrors({});
         onNotify(msg, "error");
-      } else if (err.data && err.data.needsVerification) {
-        const cleanEmail = err.data.email || loginValues.email.trim().toLowerCase();
-        onNavigate("/register", {
-          email: cleanEmail,
-          step: "otp",
-          otpMessage: err.message,
-        });
-        onNotify(err.message, "warning");
-      } else if (err.data?.code === "ACCOUNT_NOT_FOUND" || err.status === 404) {
+      } else if (
+        err.data?.code === "ACCOUNT_NOT_FOUND" ||
+        err.status === 404 ||
+        err.data?.needsVerification
+      ) {
         const cleanEmail = err.data?.email || loginValues.email.trim().toLowerCase();
         const noticeMsg = `No account exists for ${cleanEmail} yet. Please register below to create your account and verify your email.`;
         setRegisterValues((prev) => ({ ...prev, email: cleanEmail }));
         setRegisterStep("form");
         setRegisterErrors({});
         setRegisterNotice(noticeMsg);
-        onNavigate("/register", { email: cleanEmail, notice: noticeMsg });
+        onNavigate("/register", {
+          email: cleanEmail,
+          step: "form",
+          notice: noticeMsg,
+        });
         onNotify(
           err.message ||
             "No account exists with this email. Please register first.",
