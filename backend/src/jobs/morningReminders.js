@@ -163,7 +163,9 @@ async function runMorningReminderSweep(now = new Date(), deps = {}) {
   return { sentUsers };
 }
 
-async function runPreStartReminderSweep(now = new Date(), deps = {}) {
+let activePreStartSweep = null;
+
+async function runPreStartReminderSweepInternal(now = new Date(), deps = {}) {
   const smtpReady =
     typeof deps.smtpConfigured === "boolean"
       ? deps.smtpConfigured
@@ -241,6 +243,19 @@ async function runPreStartReminderSweep(now = new Date(), deps = {}) {
   }
 
   return { sentUsers };
+}
+
+async function runPreStartReminderSweep(now = new Date(), deps = {}) {
+  if (deps && Object.keys(deps).length > 0) {
+    return runPreStartReminderSweepInternal(now, deps);
+  }
+  if (activePreStartSweep) {
+    return activePreStartSweep;
+  }
+  activePreStartSweep = runPreStartReminderSweepInternal(now, deps).finally(() => {
+    activePreStartSweep = null;
+  });
+  return activePreStartSweep;
 }
 
 function startMorningReminderJob() {

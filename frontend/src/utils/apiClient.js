@@ -164,6 +164,12 @@ export const trackerApi = {
       body: payload,
     });
   },
+  checkDueReminders(token) {
+    return apiRequest("/api/tracker/targets/check-reminders", {
+      method: "POST",
+      token,
+    });
+  },
 };
 
 export const contactApi = {

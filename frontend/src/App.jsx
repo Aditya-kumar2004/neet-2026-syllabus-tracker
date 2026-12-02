@@ -141,6 +141,7 @@ export default function App() {
   const celebrationTimerRef = useRef(null);
   const storageWarnedRef = useRef(!initialLoaded.storageAvailable);
   const notifiedPreStartRef = useRef(new Set());
+  const lastBackendReminderPingRef = useRef(0);
 
   const addToast = useCallback((message, type = "info") => {
     toastCounterRef.current += 1;
@@ -189,30 +190,66 @@ export default function App() {
 
         const [y, m, d] = target.targetDate.split("-").map(Number);
         const [sh, sm] = target.startTime.split(":").map(Number);
+        const [eh, em] = (target.targetTime || "23:59").split(":").map(Number);
         const startMs = new Date(y, m - 1, d, sh, sm, 0).getTime();
+        const endMs = new Date(y, m - 1, d, eh, em, 59).getTime();
         const diffMs = startMs - nowMs;
 
-        if (diffMs > 0 && diffMs <= 5 * 60 * 1000) {
+        // Trigger popup within 5 mins before start, or up to 45s after start if created/resumed right on time.
+        if (diffMs > -45 * 1000 && diffMs <= 5 * 60 * 1000 && nowMs <= endMs) {
           notifiedPreStartRef.current.add(key);
-          const minutesLeft = Math.max(1, Math.ceil(diffMs / 60000));
-          playSingleChime();
+          const minutesLeft = diffMs <= 0 ? 0 : Math.max(1, Math.ceil(diffMs / 60000));
           setPreStartAlertTarget({ ...target, minutesLeft });
+          try {
+            playSingleChime();
+          } catch {
+            // Audio autoplay can be restricted until user interacts; keep alert popup visible.
+          }
           addToast(
-            `Starting in ${minutesLeft} ${minutesLeft === 1 ? "minute" : "minutes"}: ${target.title}`,
+            minutesLeft === 0
+              ? `Starting right now: ${target.title}`
+              : `Starting in ${minutesLeft} ${minutesLeft === 1 ? "minute" : "minutes"}: ${target.title}`,
             "info",
           );
+          if (authToken) {
+            lastBackendReminderPingRef.current = nowMs;
+            trackerApi.checkDueReminders(authToken).catch(() => {});
+          }
           break;
+        }
+      }
+
+      // Keep Render server awake & trigger backend email sweep every 60s when today has upcoming targets.
+      if (authToken && nowMs - lastBackendReminderPingRef.current >= 60000) {
+        const hasUpcomingToday = studyTargets.some(
+          (t) =>
+            t.status === "active" &&
+            t.targetDate === todayStr &&
+            t.startTime &&
+            t.emailReminderEnabled !== false,
+        );
+        if (hasUpcomingToday) {
+          lastBackendReminderPingRef.current = nowMs;
+          trackerApi.checkDueReminders(authToken).catch(() => {});
         }
       }
     };
 
-    const initialTimer = window.setTimeout(checkUpcomingStarts, 200);
+    const handleVisibilityCheck = () => {
+      if (document.visibilityState === "visible") {
+        checkUpcomingStarts();
+      }
+    };
+
+    const initialTimer = window.setTimeout(checkUpcomingStarts, 150);
     const intervalId = window.setInterval(checkUpcomingStarts, 5000);
+    document.addEventListener("visibilitychange", handleVisibilityCheck);
     return () => {
       window.clearTimeout(initialTimer);
       window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityCheck);
     };
-  }, [currentUser, studyTargets, addToast]);
+  }, [currentUser, authToken, studyTargets, addToast]);
 
   const persistSnapshot = useCallback(
     (nextCompletedIds, nextRevisedIds, nextExamDate, themeOverride = theme) => {
@@ -1783,8 +1820,9 @@ export default function App() {
                   id="prestart-alert-title"
                   className="text-lg sm:text-xl font-extrabold mb-1 text-[var(--text-primary)]"
                 >
-                  Starting in ~{preStartAlertTarget.minutesLeft}{" "}
-                  {preStartAlertTarget.minutesLeft === 1 ? "Minute" : "Minutes"}!
+                  {preStartAlertTarget.minutesLeft === 0
+                    ? "Starting Right Now!"
+                    : `Starting in ~${preStartAlertTarget.minutesLeft} ${preStartAlertTarget.minutesLeft === 1 ? "Minute" : "Minutes"}!`}
                 </h2>
                 <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0 leading-relaxed">
                   Get ready for your planned study task right on time:

@@ -2,6 +2,10 @@ const express = require("express");
 const { pool } = require("../db/pool");
 const { requireAuth } = require("../middleware/auth");
 const { sendStudyTargetReminderEmail } = require("../services/mailer");
+const {
+  runMorningReminderSweep,
+  runPreStartReminderSweep,
+} = require("../jobs/morningReminders");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -404,6 +408,12 @@ router.post("/targets", async (req, res) => {
       savedRow = insertRes.rows[0];
     }
 
+    if (savedRow.status === "active" && savedRow.start_time && savedRow.email_reminder_enabled) {
+      runPreStartReminderSweep().catch((sweepErr) => {
+        console.warn("Immediate pre-start reminder check notice:", sweepErr.message);
+      });
+    }
+
     return res.status(200).json({
       ok: true,
       target: mapTargetRow(savedRow),
@@ -537,6 +547,24 @@ router.post("/targets/send-reminder", async (req, res) => {
     return res.status(500).json({
       ok: false,
       error: "Could not send reminder email right now.",
+    });
+  }
+});
+
+// POST /api/tracker/targets/check-reminders (Triggers due pre-start/morning sweeps safely)
+router.post("/targets/check-reminders", async (_req, res) => {
+  try {
+    const preStartRes = await runPreStartReminderSweep();
+    runMorningReminderSweep().catch(() => {});
+    return res.status(200).json({
+      ok: true,
+      preStartSentUsers: preStartRes?.sentUsers || 0,
+    });
+  } catch (err) {
+    console.warn("Due reminder check error:", err.message);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not check due reminders right now.",
     });
   }
 });
