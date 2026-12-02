@@ -56,7 +56,11 @@ import {
 import { playSingleChime, unlockAudioPlayback } from "./utils/alarmAudio";
 
 function normalizeAuthRoute(pathname) {
-  const clean = String(pathname || "/").toLowerCase();
+  const clean =
+    String(pathname || "/")
+      .trim()
+      .toLowerCase()
+      .replace(/\/+$/, "") || "/";
   if (
     clean === "/login" ||
     clean === "/register" ||
@@ -71,11 +75,20 @@ function normalizeAuthRoute(pathname) {
 export default function App() {
   const validTopicIds = useMemo(() => collectValidTopicIds(SYLLABUS), []);
 
-  const [routePath, setRoutePath] = useState(() =>
-    typeof window !== "undefined"
-      ? normalizeAuthRoute(window.location.pathname)
-      : "/",
-  );
+  const [routePath, setRoutePath] = useState(() => {
+    if (typeof window === "undefined") {
+      return "/";
+    }
+    const normalized = normalizeAuthRoute(window.location.pathname);
+    if (window.location.pathname !== normalized) {
+      window.history.replaceState(
+        {},
+        "",
+        `${normalized}${window.location.hash || ""}`,
+      );
+    }
+    return normalized;
+  });
   const [authPrefill, setAuthPrefill] = useState({
     email: "",
     notice: "",
