@@ -5,9 +5,17 @@ const { Pool } = require("pg");
 
 const connectionString = process.env.DATABASE_URL || "";
 
+const isLocalDb =
+  connectionString.includes("localhost") ||
+  connectionString.includes("127.0.0.1") ||
+  connectionString.includes("::1");
+
 const useSsl =
-  connectionString.includes("sslmode=require") ||
-  process.env.PGSSLMODE === "require";
+  !isLocalDb &&
+  (connectionString.includes("sslmode=require") ||
+    connectionString.includes("render.com") ||
+    process.env.PGSSLMODE === "require" ||
+    process.env.NODE_ENV === "production");
 
 const pool = new Pool({
   connectionString: connectionString || undefined,
