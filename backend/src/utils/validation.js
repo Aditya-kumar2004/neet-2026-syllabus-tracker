@@ -164,6 +164,72 @@ function validateFeedbackInput(body) {
   };
 }
 
+function validateAdminRoleChange({
+  targetUser,
+  actingAdminId,
+  requestedRole,
+  adminCount,
+}) {
+  const rawRole = String(requestedRole || "")
+    .trim()
+    .toLowerCase();
+  const nextRole = rawRole === "user" ? "student" : rawRole;
+  if (nextRole !== "admin" && nextRole !== "student") {
+    return {
+      valid: false,
+      status: 400,
+      error: "Role must be either user (student) or admin.",
+    };
+  }
+
+  if (!targetUser) {
+    return { valid: false, status: 404, error: "User not found." };
+  }
+
+  const currentRole = targetUser.role === "admin" ? "admin" : "student";
+  if (currentRole === nextRole) {
+    return {
+      valid: false,
+      status: 400,
+      error: `Account is already assigned the ${nextRole === "admin" ? "Admin" : "User"} role.`,
+    };
+  }
+
+  if (targetUser.id === actingAdminId && nextRole !== "admin") {
+    return {
+      valid: false,
+      status: 400,
+      error: "You cannot change your own currently signed-in administrator role to User.",
+    };
+  }
+
+  if (currentRole === "admin" && nextRole === "student" && Number(adminCount || 0) <= 1) {
+    return {
+      valid: false,
+      status: 400,
+      error: "At least one administrator account must remain active.",
+    };
+  }
+
+  if (nextRole === "admin" && !targetUser.is_verified) {
+    return {
+      valid: false,
+      status: 400,
+      error: "This user must verify their email OTP before becoming an Admin.",
+    };
+  }
+
+  if (nextRole === "admin" && targetUser.is_blocked) {
+    return {
+      valid: false,
+      status: 400,
+      error: "Please unblock this user first before changing their role to Admin.",
+    };
+  }
+
+  return { valid: true, nextRole };
+}
+
 module.exports = {
   normalizeEmail,
   normalizePhone,
@@ -173,4 +239,5 @@ module.exports = {
   validateLoginInput,
   validateOtpCode,
   validateFeedbackInput,
+  validateAdminRoleChange,
 };

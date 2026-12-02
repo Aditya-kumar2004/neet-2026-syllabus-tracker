@@ -5,6 +5,7 @@ const {
   validateRegistrationInput,
   validateOtpCode,
   validateFeedbackInput,
+  validateAdminRoleChange,
 } = require("../src/utils/validation");
 const {
   MAX_OTP_ATTEMPTS,
@@ -525,4 +526,76 @@ test("HTTPS Gmail relay webhook delivers payloads and catches non-JSON deploymen
     if (prevPass === undefined) delete process.env.SMTP_PASS;
     else process.env.SMTP_PASS = prevPass;
   }
+});
+
+test("Admin role change validator enforces safe user <-> admin transitions", () => {
+  const verifiedStudent = {
+    id: 2,
+    role: "student",
+    is_verified: true,
+    is_blocked: false,
+  };
+  const secondAdmin = {
+    id: 3,
+    role: "admin",
+    is_verified: true,
+    is_blocked: false,
+  };
+
+  // Promote verified active student -> admin
+  const promote = validateAdminRoleChange({
+    targetUser: verifiedStudent,
+    actingAdminId: 1,
+    requestedRole: "admin",
+    adminCount: 1,
+  });
+  assert.equal(promote.valid, true);
+  assert.equal(promote.nextRole, "admin");
+
+  // Demote another admin -> student ("user" alias supported)
+  const demote = validateAdminRoleChange({
+    targetUser: secondAdmin,
+    actingAdminId: 1,
+    requestedRole: "user",
+    adminCount: 2,
+  });
+  assert.equal(demote.valid, true);
+  assert.equal(demote.nextRole, "student");
+
+  // Prevent self-demotion
+  const selfDemote = validateAdminRoleChange({
+    targetUser: { id: 1, role: "admin", is_verified: true, is_blocked: false },
+    actingAdminId: 1,
+    requestedRole: "student",
+    adminCount: 2,
+  });
+  assert.equal(selfDemote.valid, false);
+  assert.equal(selfDemote.status, 400);
+
+  // Prevent removing last remaining admin
+  const lastAdmin = validateAdminRoleChange({
+    targetUser: secondAdmin,
+    actingAdminId: 1,
+    requestedRole: "student",
+    adminCount: 1,
+  });
+  assert.equal(lastAdmin.valid, false);
+  assert.equal(lastAdmin.status, 400);
+
+  // Prevent promoting blocked or unverified users
+  const blockedPromote = validateAdminRoleChange({
+    targetUser: { ...verifiedStudent, is_blocked: true },
+    actingAdminId: 1,
+    requestedRole: "admin",
+    adminCount: 1,
+  });
+  assert.equal(blockedPromote.valid, false);
+
+  const unverifiedPromote = validateAdminRoleChange({
+    targetUser: { ...verifiedStudent, is_verified: false },
+    actingAdminId: 1,
+    requestedRole: "admin",
+    adminCount: 1,
+  });
+  assert.equal(unverifiedPromote.valid, false);
 });

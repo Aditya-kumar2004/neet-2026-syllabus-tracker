@@ -6,6 +6,7 @@ const {
   validateEmailField,
   validatePasswordField,
   validateLoginInput,
+  validateAdminRoleChange,
 } = require("../utils/validation");
 const {
   signAuthToken,
@@ -400,14 +401,14 @@ router.patch("/users/:id/block", async (req, res) => {
     if (existingRes.rows.length === 0) {
       return res.status(404).json({ ok: false, error: "User not found." });
     }
-    if (existingRes.rows[0].role === "admin") {
-      return res.status(400).json({
-        ok: false,
-        error: "Administrator accounts cannot be blocked here.",
-      });
-    }
 
     const shouldBlock = Boolean(req.body?.blocked);
+    if (shouldBlock && existingRes.rows[0].role === "admin") {
+      return res.status(400).json({
+        ok: false,
+        error: "Switch an administrator to User role before blocking their account.",
+      });
+    }
     const reason = shouldBlock
       ? String(req.body?.reason || "Blocked by NTA Admin due to policy violation.").trim()
       : "";
@@ -436,6 +437,61 @@ router.patch("/users/:id/block", async (req, res) => {
     return res.status(500).json({
       ok: false,
       error: "Could not update account block status right now.",
+    });
+  }
+});
+
+// PATCH /api/admin/users/:id/role
+router.patch("/users/:id/role", async (req, res) => {
+  try {
+    const targetId = Number(req.params.id);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      return res.status(400).json({ ok: false, error: "Invalid user ID." });
+    }
+
+    const [targetRes, adminCountRes] = await Promise.all([
+      pool.query(
+        `SELECT id, first_name, last_name, email, role, is_verified, is_blocked
+         FROM users WHERE id = $1`,
+        [targetId],
+      ),
+      pool.query(`SELECT COUNT(*)::int AS admin_count FROM users WHERE role = 'admin'`),
+    ]);
+
+    const check = validateAdminRoleChange({
+      targetUser: targetRes.rows[0] || null,
+      actingAdminId: req.user.id,
+      requestedRole: req.body?.role,
+      adminCount: Number(adminCountRes.rows[0]?.admin_count || 0),
+    });
+
+    if (!check.valid) {
+      return res.status(check.status).json({ ok: false, error: check.error });
+    }
+
+    const updated = await pool.query(
+      `UPDATE users
+       SET role = $1,
+           updated_at = NOW()
+       WHERE id = $2
+       RETURNING id, first_name, last_name, email, phone, location, role, is_verified, is_blocked, blocked_reason, blocked_at, created_at`,
+      [check.nextRole, targetId],
+    );
+
+    const row = updated.rows[0];
+    return res.status(200).json({
+      ok: true,
+      message:
+        check.nextRole === "admin"
+          ? `${row.first_name} ${row.last_name} (${row.email}) is now an Administrator.`
+          : `${row.first_name} ${row.last_name} (${row.email}) has been switched to a User (Student) account.`,
+      user: formatAdminPublicUser(row),
+    });
+  } catch (err) {
+    console.error("Role update error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not update user role right now.",
     });
   }
 });

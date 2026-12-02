@@ -212,6 +212,13 @@ export const adminApi = {
       body: { blocked, reason },
     });
   },
+  updateUserRole(token, userId, role) {
+    return apiRequest(`/api/admin/users/${encodeURIComponent(userId)}/role`, {
+      method: "PATCH",
+      token,
+      body: { role },
+    });
+  },
   fetchFeedback(token) {
     return apiRequest("/api/admin/feedback", { token });
   },

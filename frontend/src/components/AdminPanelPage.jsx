@@ -102,6 +102,7 @@ export default function AdminPanelPage({
   const [blockReason, setBlockReason] = useState(
     "Misuse or violation of platform guidelines.",
   );
+  const [roleModalState, setRoleModalState] = useState(null);
   const [replyModalItem, setReplyModalItem] = useState(null);
   const [replyText, setReplyText] = useState("");
   const [replySending, setReplySending] = useState(false);
@@ -235,6 +236,24 @@ export default function AdminPanelPage({
       await loadAdminDashboard();
     } catch (err) {
       onNotify(err.message || "Failed to unblock user.", "error");
+    } finally {
+      setBusyUserId(null);
+    }
+  }
+
+  async function handleConfirmRoleChange() {
+    if (!roleModalState?.user) {
+      return;
+    }
+    const { user, nextRole } = roleModalState;
+    setBusyUserId(user.id);
+    try {
+      const res = await adminApi.updateUserRole(authToken, user.id, nextRole);
+      setRoleModalState(null);
+      onNotify(res.message || "User role updated cleanly.", "success");
+      await loadAdminDashboard();
+    } catch (err) {
+      onNotify(err.message || "Failed to update user role.", "error");
     } finally {
       setBusyUserId(null);
     }
@@ -733,25 +752,27 @@ export default function AdminPanelPage({
                       <th>Location</th>
                       <th>Status</th>
                       <th>Progress</th>
+                      <th>Role</th>
                       <th className="text-end">Access Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {users.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="text-center py-5 text-[var(--text-muted)]">
+                        <td colSpan={7} className="text-center py-5 text-[var(--text-muted)]">
                           No matching user records found.
                         </td>
                       </tr>
                     ) : (
                       users.map((u) => {
-                        const isSelfAdmin = u.role === "admin";
+                        const isAdminRole = u.role === "admin";
+                        const isCurrentSignedInAdmin = u.id === currentUser?.id;
                         return (
                           <tr key={u.id}>
                             <td>
                               <div className="font-bold text-[var(--text-primary)]">
                                 {u.fullName}
-                                {isSelfAdmin && (
+                                {isAdminRole && (
                                   <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis ms-1.5 text-[10px]">
                                     Admin
                                   </span>
@@ -803,10 +824,58 @@ export default function AdminPanelPage({
                                 {u.activeTargetsCount} active targets
                               </div>
                             </td>
+                            <td>
+                              {isCurrentSignedInAdmin ? (
+                                <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle text-[10.5px]">
+                                  Admin (You)
+                                </span>
+                              ) : isAdminRole ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle text-[10.5px]">
+                                    Admin
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline-secondary btn-sm rounded-3 text-[11px] font-bold px-2.5 py-0.5"
+                                    disabled={busyUserId === u.id}
+                                    onClick={() =>
+                                      setRoleModalState({ user: u, nextRole: "student" })
+                                    }
+                                  >
+                                    Make User
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="badge rounded-pill bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle text-[10.5px]">
+                                    User
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline-primary btn-sm rounded-3 text-[11px] font-bold px-2.5 py-0.5"
+                                    disabled={
+                                      busyUserId === u.id || u.isBlocked || !u.isVerified
+                                    }
+                                    title={
+                                      u.isBlocked
+                                        ? "Unblock user first before making Admin"
+                                        : !u.isVerified
+                                          ? "User must verify OTP before becoming Admin"
+                                          : "Promote this user to Administrator"
+                                    }
+                                    onClick={() =>
+                                      setRoleModalState({ user: u, nextRole: "admin" })
+                                    }
+                                  >
+                                    Make Admin
+                                  </button>
+                                </div>
+                              )}
+                            </td>
                             <td className="text-end">
-                              {isSelfAdmin ? (
+                              {isCurrentSignedInAdmin ? (
                                 <span className="text-[11px] text-[var(--text-muted)] font-semibold">
-                                  Protected Admin
+                                  Current Session
                                 </span>
                               ) : u.isBlocked ? (
                                 <button
@@ -817,6 +886,10 @@ export default function AdminPanelPage({
                                 >
                                   {busyUserId === u.id ? "Updating..." : "Unblock User"}
                                 </button>
+                              ) : isAdminRole ? (
+                                <span className="text-[11px] text-[var(--text-muted)] font-semibold">
+                                  Protected Admin
+                                </span>
                               ) : (
                                 <button
                                   type="button"
@@ -1109,6 +1182,65 @@ export default function AdminPanelPage({
                 onClick={handleConfirmBlock}
               >
                 {busyUserId === blockModalUser.id ? "Blocking..." : "Confirm Block"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Role Change Confirmation Modal */}
+      {roleModalState?.user && (
+        <div
+          className="confirm-modal-overlay fixed inset-0 flex items-center justify-center p-4"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setRoleModalState(null);
+            }
+          }}
+        >
+          <div className="confirm-modal-card w-full max-w-md rounded-4 p-5 shadow-lg flex flex-col gap-3">
+            <h3 className="text-lg font-extrabold text-[var(--text-primary)] mb-0">
+              {roleModalState.nextRole === "admin"
+                ? "Promote User to Admin?"
+                : "Switch Admin to User?"}
+            </h3>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0">
+              {roleModalState.nextRole === "admin" ? (
+                <>
+                  <strong>{roleModalState.user.fullName}</strong> (
+                  {roleModalState.user.email}) will gain full access to the NTA Admin
+                  Control Panel, user directory, block/unblock controls, and contact inbox.
+                </>
+              ) : (
+                <>
+                  <strong>{roleModalState.user.fullName}</strong> (
+                  {roleModalState.user.email}) will become a standard User (Student) and
+                  will no longer have access to the Admin Control Panel.
+                </>
+              )}
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm rounded-3 font-semibold px-3"
+                onClick={() => setRoleModalState(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm rounded-3 font-bold px-3.5 ${
+                  roleModalState.nextRole === "admin" ? "btn-primary" : "btn-secondary"
+                }`}
+                disabled={busyUserId === roleModalState.user.id}
+                onClick={handleConfirmRoleChange}
+              >
+                {busyUserId === roleModalState.user.id
+                  ? "Updating..."
+                  : roleModalState.nextRole === "admin"
+                    ? "Confirm Make Admin"
+                    : "Confirm Make User"}
               </button>
             </div>
           </div>
