@@ -1,0 +1,379 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const bcrypt = require("bcryptjs");
+const {
+  validateRegistrationInput,
+  validateOtpCode,
+  validateFeedbackInput,
+} = require("../src/utils/validation");
+const {
+  MAX_OTP_ATTEMPTS,
+  createOtpRecord,
+  verifyOtpAttempt,
+} = require("../src/services/otpService");
+const {
+  getIstDateInfo,
+  runMorningReminderSweep,
+  runPreStartReminderSweep,
+} = require("../src/jobs/morningReminders");
+const {
+  BLOCKED_ACCOUNT_MESSAGE,
+  requireAdmin,
+} = require("../src/middleware/auth");
+
+function createMockOtpPool() {
+  const rows = [];
+  let seq = 1;
+
+  return {
+    rows,
+    async query(sql, params = []) {
+      const norm = sql.replace(/\s+/g, " ").trim();
+
+      if (norm.startsWith("UPDATE email_otps SET consumed_at = NOW() WHERE email =")) {
+        const [email, purpose] = params;
+        for (const r of rows) {
+          if (r.email === email && r.purpose === purpose && !r.consumed_at) {
+            r.consumed_at = new Date().toISOString();
+          }
+        }
+        return { rows: [] };
+      }
+
+      if (norm.startsWith("INSERT INTO email_otps")) {
+        const [email, purpose, otp_hash, max_attempts, expires_at] = params;
+        rows.push({
+          id: seq++,
+          email,
+          purpose,
+          otp_hash,
+          attempts: 0,
+          max_attempts,
+          expires_at,
+          consumed_at: null,
+          created_at: new Date().toISOString(),
+        });
+        return { rows: [] };
+      }
+
+      if (norm.startsWith("SELECT id, otp_hash, attempts")) {
+        const [email, purpose] = params;
+        const matched = rows
+          .filter((r) => r.email === email && r.purpose === purpose && !r.consumed_at)
+          .sort((a, b) => b.id - a.id);
+        return { rows: matched.slice(0, 1) };
+      }
+
+      if (norm.startsWith("UPDATE email_otps SET attempts =")) {
+        const [nextAttempts, exhausted, id] = params;
+        const target = rows.find((r) => r.id === id);
+        if (target) {
+          target.attempts = nextAttempts;
+          if (exhausted) {
+            target.consumed_at = new Date().toISOString();
+          }
+        }
+        return { rows: [] };
+      }
+
+      if (norm.startsWith("UPDATE email_otps SET consumed_at = NOW() WHERE id =")) {
+        const [id] = params;
+        const target = rows.find((r) => r.id === id);
+        if (target) {
+          target.consumed_at = new Date().toISOString();
+        }
+        return { rows: [] };
+      }
+
+      throw new Error(`Unhandled mock query: ${norm}`);
+    },
+  };
+}
+
+test("Registration input validation rejects missing fields and weak passwords", () => {
+  const bad = validateRegistrationInput({
+    firstName: "A",
+    lastName: "",
+    email: "invalid-email",
+    phone: "123",
+    location: "",
+    password: "abc",
+    confirmPassword: "xyz",
+  });
+
+  assert.equal(bad.valid, false);
+  assert.ok(bad.errors.firstName);
+  assert.ok(bad.errors.lastName);
+  assert.ok(bad.errors.email);
+  assert.ok(bad.errors.phone);
+  assert.ok(bad.errors.location);
+  assert.ok(bad.errors.password);
+  assert.ok(bad.errors.confirmPassword);
+
+  const good = validateRegistrationInput({
+    firstName: "Tanisha",
+    lastName: "Chandel",
+    email: "tanisha@example.com",
+    phone: "+91 9876543210",
+    location: "Shimla, Himachal Pradesh",
+    password: "Study2026",
+    confirmPassword: "Study2026",
+  });
+
+  assert.equal(good.valid, true);
+  assert.equal(good.cleaned.phone, "919876543210");
+  assert.equal(good.cleaned.email, "tanisha@example.com");
+});
+
+test("OTP code validator requires exactly 6 digits", () => {
+  assert.equal(validateOtpCode("12345").valid, false);
+  assert.equal(validateOtpCode("12ab56").valid, false);
+  assert.equal(validateOtpCode("492817").valid, true);
+});
+
+test("OTP verification strictly enforces a maximum of 3 attempts", async () => {
+  const mockPool = createMockOtpPool();
+  const { otp, maxAttempts } = await createOtpRecord(mockPool, {
+    email: "tanisha@example.com",
+    purpose: "forgot_password",
+  });
+
+  assert.equal(maxAttempts, MAX_OTP_ATTEMPTS);
+  assert.equal(maxAttempts, 3);
+  const wrongOtp = otp === "000000" ? "111111" : "000000";
+
+  // Attempt 1 wrong -> 2 left
+  const try1 = await verifyOtpAttempt(mockPool, {
+    email: "tanisha@example.com",
+    purpose: "forgot_password",
+    otp: wrongOtp,
+  });
+  assert.equal(try1.ok, false);
+  assert.equal(try1.remainingAttempts, 2);
+
+  // Attempt 2 wrong -> 1 left
+  const try2 = await verifyOtpAttempt(mockPool, {
+    email: "tanisha@example.com",
+    purpose: "forgot_password",
+    otp: wrongOtp,
+  });
+  assert.equal(try2.ok, false);
+  assert.equal(try2.remainingAttempts, 1);
+
+  // Attempt 3 wrong -> locked / exhausted
+  const try3 = await verifyOtpAttempt(mockPool, {
+    email: "tanisha@example.com",
+    purpose: "forgot_password",
+    otp: wrongOtp,
+  });
+  assert.equal(try3.ok, false);
+  assert.equal(try3.status, 429);
+  assert.equal(try3.code, "MAX_ATTEMPTS_EXCEEDED");
+  assert.equal(try3.remainingAttempts, 0);
+
+  // Subsequent attempt even with the right OTP must fail because max 3 attempts were used
+  const try4 = await verifyOtpAttempt(mockPool, {
+    email: "tanisha@example.com",
+    purpose: "forgot_password",
+    otp,
+  });
+  assert.equal(try4.ok, false);
+  assert.equal(try4.code, "OTP_NOT_FOUND");
+});
+
+test("Valid OTP succeeds within 3 attempts", async () => {
+  const mockPool = createMockOtpPool();
+  const { otp } = await createOtpRecord(mockPool, {
+    email: "student@example.com",
+    purpose: "register",
+  });
+
+  const wrongOtp = otp === "000000" ? "111111" : "000000";
+  await verifyOtpAttempt(mockPool, {
+    email: "student@example.com",
+    purpose: "register",
+    otp: wrongOtp,
+  });
+
+  const okRes = await verifyOtpAttempt(mockPool, {
+    email: "student@example.com",
+    purpose: "register",
+    otp,
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.status, 200);
+  assert.ok(await bcrypt.compare(otp, mockPool.rows[0].otp_hash));
+});
+
+test("Feedback input validation accepts clean input and rejects empty/invalid submissions", () => {
+  const bad = validateFeedbackInput({
+    name: "A",
+    email: "not-an-email",
+    message: "hi",
+  });
+  assert.equal(bad.valid, false);
+  assert.ok(bad.errors.name);
+  assert.ok(bad.errors.email);
+  assert.ok(bad.errors.message);
+
+  const good = validateFeedbackInput({
+    name: "Dr. Aditya Kumar",
+    email: "  Aditya@Example.com ",
+    message: "Very helpful syllabus roadmap and target planner!",
+  });
+  assert.equal(good.valid, true);
+  assert.equal(good.cleaned.email, "aditya@example.com");
+});
+
+test("Morning reminder scheduler sends uplifting greeting at 07:00 IST and waits before 07:00 IST", async () => {
+  const beforeDawn = new Date("2026-12-03T00:30:00+05:30");
+  assert.equal(getIstDateInfo(beforeDawn).hourIst, 0);
+
+  let queryCount = 0;
+  const earlyRes = await runMorningReminderSweep(beforeDawn, {
+    smtpConfigured: true,
+    db: {
+      async query() {
+        queryCount += 1;
+        return { rows: [] };
+      },
+    },
+    sendEmail: async () => {},
+  });
+  assert.equal(earlyRes.sentUsers, 0);
+  assert.equal(queryCount, 0);
+
+  const morningTime = new Date("2026-12-03T07:05:00+05:30");
+  const updates = [];
+  const sentEmails = [];
+  const mockDb = {
+    async query(sql, params) {
+      if (sql.includes("FROM study_targets")) {
+        assert.equal(params[0], "2026-12-03");
+        assert.equal(params[1], true);
+        return {
+          rows: [
+            {
+              id: "t-1",
+              user_id: 7,
+              first_name: "Aditya",
+              last_name: "Kumar",
+              email: "aditya@example.com",
+              title: "Complete Mechanics & Genetics",
+              target_date: "2026-12-03",
+              target_time: "21:00",
+              resolved_topics: [{ subject: "Physics", unitNumber: 2, text: "Kinematics" }],
+              custom_topics_text: "Solve 30 PYQs",
+            },
+          ],
+        };
+      }
+      if (sql.includes("UPDATE study_targets")) {
+        updates.push(params);
+        return { rows: [] };
+      }
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+  };
+
+  const morningRes = await runMorningReminderSweep(morningTime, {
+    smtpConfigured: true,
+    db: mockDb,
+    sendEmail: async (payload) => {
+      sentEmails.push(payload);
+    },
+  });
+
+  assert.equal(morningRes.sentUsers, 1);
+  assert.equal(sentEmails.length, 1);
+  assert.equal(sentEmails[0].to, "aditya@example.com");
+  assert.match(sentEmails[0].headingText, /Good Morning, Dr\. Aditya Kumar!/);
+  assert.equal(updates.length, 1);
+  assert.deepEqual(updates[0], ["2026-12-03", ["t-1"]]);
+});
+
+test("Pre-start reminder triggers exactly within 5 minutes before target start_time", async () => {
+  const sentPreStart = [];
+  const markedPreStart = [];
+
+  const mockDb = {
+    async query(sql, params) {
+      if (sql.includes("FROM study_targets")) {
+        return {
+          rows: [
+            {
+              id: "t-pre-1",
+              user_id: 9,
+              first_name: "Aditya",
+              last_name: "Kumar",
+              email: "aditya@example.com",
+              title: "Evening Physics Session",
+              target_date: "2026-12-02",
+              start_time: "21:00",
+              target_time: "22:30",
+              resolved_topics: [{ subject: "Physics", unitNumber: 1, text: "System of units" }],
+              custom_topics_text: "Revise formulas",
+            },
+          ],
+        };
+      }
+      if (sql.includes("SET pre_start_sent_on")) {
+        markedPreStart.push(params);
+        return { rows: [] };
+      }
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+  };
+
+  // At 20:50 (10 mins before 21:00) -> should NOT fire yet
+  const tooEarly = await runPreStartReminderSweep(new Date("2026-12-02T20:50:00+05:30"), {
+    smtpConfigured: true,
+    db: mockDb,
+    sendPreStartEmail: async (p) => sentPreStart.push(p),
+  });
+  assert.equal(tooEarly.sentUsers, 0);
+  assert.equal(sentPreStart.length, 0);
+
+  // At 20:55 (5 mins before 21:00) -> MUST fire!
+  const rightOnTime = await runPreStartReminderSweep(new Date("2026-12-02T20:55:00+05:30"), {
+    smtpConfigured: true,
+    db: mockDb,
+    sendPreStartEmail: async (p) => sentPreStart.push(p),
+  });
+  assert.equal(rightOnTime.sentUsers, 1);
+  assert.equal(sentPreStart.length, 1);
+  assert.equal(sentPreStart[0].minutesBefore, 5);
+  assert.equal(sentPreStart[0].targets[0].title, "Evening Physics Session");
+  assert.deepEqual(markedPreStart[0], ["2026-12-02", ["t-pre-1"]]);
+});
+
+test("Admin guard rejects student role with 403 and permits admin role cleanly", () => {
+  let nextCalled = false;
+  let capturedStatus = 200;
+  let capturedJson = null;
+
+  const mockRes = {
+    status(code) {
+      capturedStatus = code;
+      return this;
+    },
+    json(payload) {
+      capturedJson = payload;
+      return payload;
+    },
+  };
+
+  requireAdmin({ user: { id: 1, role: "student" } }, mockRes, () => {
+    nextCalled = true;
+  });
+  assert.equal(nextCalled, false);
+  assert.equal(capturedStatus, 403);
+  assert.equal(capturedJson.ok, false);
+
+  let adminAllowed = false;
+  requireAdmin({ user: { id: 2, role: "admin" } }, mockRes, () => {
+    adminAllowed = true;
+  });
+  assert.equal(adminAllowed, true);
+  assert.match(BLOCKED_ACCOUNT_MESSAGE, /Contact page/i);
+});

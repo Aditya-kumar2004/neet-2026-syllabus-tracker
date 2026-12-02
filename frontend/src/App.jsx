@@ -1,18 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import AuthPortalPage from "./components/AuthPortalPage";
+import AdminPanelPage from "./components/AdminPanelPage";
 import BackToTop from "./components/BackToTop";
 import ConfirmModal from "./components/ConfirmModal";
 import DashboardSummary from "./components/DashboardSummary";
 import Footer from "./components/Footer";
 import Header from "./components/Header";
 import HeroCarousel from "./components/HeroCarousel";
+import LandingPage from "./components/LandingPage";
 import RoadmapSection from "./components/RoadmapSection";
 import StickyProgressBar from "./components/StickyProgressBar";
+import TargetPlannerPage from "./components/TargetPlannerPage";
 import ToastContainer from "./components/ToastContainer";
 import Toolbar from "./components/Toolbar";
 import { SYLLABUS } from "./data/syllabus";
 import {
+  loadSavedAuthToken,
+  saveAuthToken,
+  trackerApi,
+} from "./utils/apiClient";
+import {
   computeSyllabusStats,
+  formatDoctorName,
   getDefaultExpandedUnitIds,
   getSubjectSlug,
 } from "./utils/progress";
@@ -20,16 +30,66 @@ import {
   buildExportPayload,
   collectValidTopicIds,
   getInitialTheme,
+  loadAlarmSetting,
+  loadEmailConfig,
   loadSavedProgress,
+  loadStudyTargets,
   loadTestRecords,
+  saveAlarmSetting,
+  saveEmailConfig,
   saveProgress,
+  saveStudyTargets,
   saveTestRecords,
   saveThemePreference,
   validateImportedProgress,
 } from "./utils/storage";
+import {
+  addDaysToDateString,
+  formatDurationLabel,
+  formatReadableDate,
+  formatTime12Hour,
+  getLocalDateString,
+  resolveTargetTopics,
+  sendInstantReminderViaAppsScript,
+  syncTargetsToAppsScript,
+} from "./utils/targetReminders";
+import { playSingleChime, unlockAudioPlayback } from "./utils/alarmAudio";
+
+function normalizeAuthRoute(pathname) {
+  const clean = String(pathname || "/").toLowerCase();
+  if (
+    clean === "/login" ||
+    clean === "/register" ||
+    clean === "/forgot-password" ||
+    clean === "/admin"
+  ) {
+    return clean;
+  }
+  return "/";
+}
 
 export default function App() {
   const validTopicIds = useMemo(() => collectValidTopicIds(SYLLABUS), []);
+
+  const [routePath, setRoutePath] = useState(() =>
+    typeof window !== "undefined"
+      ? normalizeAuthRoute(window.location.pathname)
+      : "/",
+  );
+  const [authPrefill, setAuthPrefill] = useState({
+    email: "",
+    notice: "",
+    step: "form",
+    otpMessage: "",
+    blockedMessage: "",
+  });
+
+  const [authToken, setAuthToken] = useState(() => loadSavedAuthToken());
+  const [currentUser, setCurrentUser] = useState(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(() =>
+    Boolean(loadSavedAuthToken()),
+  );
+  const studentName = currentUser ? formatDoctorName(currentUser) : "Future Doctor";
 
   const [initialLoaded] = useState(() => loadSavedProgress());
   const [storageAvailable, setStorageAvailable] = useState(
@@ -40,6 +100,17 @@ export default function App() {
   const [examDate, setExamDate] = useState(initialLoaded.examDate);
   const [testRecords, setTestRecords] = useState(() => loadTestRecords());
   const [isTestFormOpen, setIsTestFormOpen] = useState(false);
+  const [studyTargets, setStudyTargets] = useState(() =>
+    loadStudyTargets(validTopicIds),
+  );
+  const [emailConfig, setEmailConfig] = useState(() => loadEmailConfig());
+  const [isSyncingTargets, setIsSyncingTargets] = useState(false);
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [activePage, setActivePage] = useState(() =>
+    typeof window !== "undefined" && window.location.hash === "#targets"
+      ? "targets"
+      : "roadmap",
+  );
   const [theme, setTheme] = useState(() => getInitialTheme());
 
   const [activeSubject, setActiveSubject] = useState("All");
@@ -62,12 +133,14 @@ export default function App() {
   const [highlightedTopicId, setHighlightedTopicId] = useState(null);
   const [justCompletedUnitId, setJustCompletedUnitId] = useState(null);
   const [confirmState, setConfirmState] = useState(null);
+  const [preStartAlertTarget, setPreStartAlertTarget] = useState(null);
   const [toasts, setToasts] = useState([]);
 
   const toastCounterRef = useRef(0);
   const highlightTimerRef = useRef(null);
   const celebrationTimerRef = useRef(null);
   const storageWarnedRef = useRef(!initialLoaded.storageAvailable);
+  const notifiedPreStartRef = useRef(new Set());
 
   const addToast = useCallback((message, type = "info") => {
     toastCounterRef.current += 1;
@@ -88,8 +161,61 @@ export default function App() {
     saveThemePreference(theme);
   }, [theme]);
 
+  // Trigger a 5-minute pre-start reminder popup + chime when a scheduled target is about to start today.
+  useEffect(() => {
+    if (!currentUser || studyTargets.length === 0) {
+      return undefined;
+    }
+
+    const checkUpcomingStarts = () => {
+      const now = new Date();
+      const nowMs = now.getTime();
+      const todayStr = getLocalDateString(now);
+
+      for (const target of studyTargets) {
+        if (
+          target.status !== "active" ||
+          target.targetDate !== todayStr ||
+          !target.startTime ||
+          !/^\d{2}:\d{2}$/.test(target.startTime)
+        ) {
+          continue;
+        }
+
+        const key = `${target.id}|${target.targetDate}|${target.startTime}`;
+        if (notifiedPreStartRef.current.has(key)) {
+          continue;
+        }
+
+        const [y, m, d] = target.targetDate.split("-").map(Number);
+        const [sh, sm] = target.startTime.split(":").map(Number);
+        const startMs = new Date(y, m - 1, d, sh, sm, 0).getTime();
+        const diffMs = startMs - nowMs;
+
+        if (diffMs > 0 && diffMs <= 5 * 60 * 1000) {
+          notifiedPreStartRef.current.add(key);
+          const minutesLeft = Math.max(1, Math.ceil(diffMs / 60000));
+          playSingleChime();
+          setPreStartAlertTarget({ ...target, minutesLeft });
+          addToast(
+            `Starting in ${minutesLeft} ${minutesLeft === 1 ? "minute" : "minutes"}: ${target.title}`,
+            "info",
+          );
+          break;
+        }
+      }
+    };
+
+    const initialTimer = window.setTimeout(checkUpcomingStarts, 200);
+    const intervalId = window.setInterval(checkUpcomingStarts, 5000);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(intervalId);
+    };
+  }, [currentUser, studyTargets, addToast]);
+
   const persistSnapshot = useCallback(
-    (nextCompletedIds, nextRevisedIds, nextExamDate) => {
+    (nextCompletedIds, nextRevisedIds, nextExamDate, themeOverride = theme) => {
       const saved = saveProgress({
         completedIds: nextCompletedIds,
         revisedIds: nextRevisedIds,
@@ -105,9 +231,287 @@ export default function App() {
           );
         }
       }
+      if (authToken) {
+        trackerApi
+          .saveProgress(authToken, {
+            completedIds: nextCompletedIds,
+            revisedIds: nextRevisedIds,
+            examDate: nextExamDate,
+            alarmSetting: loadAlarmSetting(),
+            theme: themeOverride,
+          })
+          .catch((err) => {
+            addToast(
+              err.message || "Could not save syllabus progress right now.",
+              "warning",
+            );
+          });
+      }
     },
-    [addToast],
+    [authToken, theme, addToast],
   );
+
+  const hydrateStateFromBackend = useCallback(
+    (data) => {
+      if (!data) {
+        return;
+      }
+
+      if (data.user) {
+        setCurrentUser(data.user);
+        const currentLocalEmail = loadEmailConfig();
+        const mergedEmail = {
+          ...currentLocalEmail,
+          recipientEmail: data.user.email,
+          studentName: formatDoctorName(data.user),
+        };
+        setEmailConfig(mergedEmail);
+        saveEmailConfig(mergedEmail);
+      }
+
+      if (data.progress) {
+        const nextCompleted = Array.isArray(data.progress.completedIds)
+          ? data.progress.completedIds.filter((id) => validTopicIds.has(id))
+          : [];
+        const nextRevised = Array.isArray(data.progress.revisedIds)
+          ? data.progress.revisedIds.filter((id) => validTopicIds.has(id))
+          : [];
+        const nextExamDate =
+          typeof data.progress.examDate === "string"
+            ? data.progress.examDate
+            : "";
+        const nextTheme = data.progress.theme === "dark" ? "dark" : "light";
+
+        setCompletedIds(nextCompleted);
+        setRevisedIds(nextRevised);
+        setExamDate(nextExamDate);
+        setTheme(nextTheme);
+        saveProgress({
+          completedIds: nextCompleted,
+          revisedIds: nextRevised,
+          examDate: nextExamDate,
+        });
+        if (data.progress.alarmSetting) {
+          saveAlarmSetting(data.progress.alarmSetting);
+        }
+
+        const nextStats = computeSyllabusStats(
+          SYLLABUS,
+          new Set(nextCompleted),
+          new Set(nextRevised),
+        );
+        setExpandedUnitIds(getDefaultExpandedUnitIds(nextStats.subjects));
+      }
+
+      if (Array.isArray(data.testRecords)) {
+        setTestRecords(data.testRecords);
+        saveTestRecords(data.testRecords);
+      }
+
+      if (Array.isArray(data.studyTargets)) {
+        setStudyTargets(data.studyTargets);
+        saveStudyTargets(data.studyTargets);
+      }
+    },
+    [validTopicIds],
+  );
+
+  useEffect(() => {
+    if (!authToken || currentUser) {
+      return undefined;
+    }
+    let cancelled = false;
+    trackerApi
+      .fetchState(authToken)
+      .then((data) => {
+        if (!cancelled) {
+          hydrateStateFromBackend(data);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) {
+          return;
+        }
+        if (err.status === 401 || err.status === 403) {
+          saveAuthToken("");
+          setAuthToken("");
+          setCurrentUser(null);
+          if (err.data?.code === "ACCOUNT_BLOCKED") {
+            setAuthPrefill({
+              email: "",
+              notice: "",
+              step: "form",
+              otpMessage: "",
+              blockedMessage:
+                err.message ||
+                "You have been blocked. Please contact the NTA team through the Contact page.",
+            });
+            setRoutePath("/login");
+            if (typeof window !== "undefined") {
+              window.history.replaceState(null, "", "/login");
+            }
+          }
+        } else {
+          addToast(
+            err.message || "Could not restore your saved workspace right now.",
+            "warning",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsAuthChecking(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authToken, currentUser, hydrateStateFromBackend, addToast]);
+
+  const handleAuthSuccess = useCallback(
+    async (token, user) => {
+      saveAuthToken(token);
+      setAuthToken(token);
+      setCurrentUser(user);
+      setIsAuthChecking(false);
+      const wantsTargetsHash =
+        typeof window !== "undefined" && window.location.hash === "#targets";
+      setActivePage(wantsTargetsHash ? "targets" : "roadmap");
+      setRoutePath("/");
+      if (typeof window !== "undefined" && window.location.pathname !== "/") {
+        window.history.replaceState(
+          null,
+          "",
+          wantsTargetsHash ? "/#targets" : "/",
+        );
+      }
+
+      const currentLocalEmail = loadEmailConfig();
+      const updatedConfig = {
+        ...currentLocalEmail,
+        recipientEmail: user.email,
+        studentName: formatDoctorName(user),
+      };
+      setEmailConfig(updatedConfig);
+      saveEmailConfig(updatedConfig);
+
+      try {
+        const stateData = await trackerApi.fetchState(token);
+        hydrateStateFromBackend(stateData);
+      } catch (err) {
+        addToast(
+          err.message ||
+            "Signed in successfully, though loading your saved progress encountered a temporary issue.",
+          "warning",
+        );
+      }
+    },
+    [hydrateStateFromBackend, addToast],
+  );
+
+  const handleLogout = useCallback(() => {
+    saveAuthToken("");
+    setAuthToken("");
+    setCurrentUser(null);
+    setIsAuthChecking(false);
+    setActivePage("roadmap");
+    setRoutePath("/");
+    if (typeof window !== "undefined" && window.location.pathname !== "/") {
+      window.history.replaceState(null, "", "/");
+    }
+    setCompletedIds([]);
+    setRevisedIds([]);
+    setExamDate("");
+    setTestRecords([]);
+    setStudyTargets([]);
+    saveProgress({ completedIds: [], revisedIds: [], examDate: "" });
+    saveTestRecords([]);
+    saveStudyTargets([]);
+    saveEmailConfig({
+      recipientEmail: "",
+      studentName: "",
+      appsScriptUrl: "",
+      lastSyncedAt: "",
+    });
+    setEmailConfig({
+      recipientEmail: "",
+      studentName: "",
+      appsScriptUrl: "",
+      lastSyncedAt: "",
+    });
+    const freshStats = computeSyllabusStats(SYLLABUS, new Set(), new Set());
+    setExpandedUnitIds(getDefaultExpandedUnitIds(freshStats.subjects));
+    addToast("You have signed out cleanly.", "info");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [addToast]);
+
+  useEffect(() => {
+    function handlePopState() {
+      setRoutePath(normalizeAuthRoute(window.location.pathname));
+      if (window.location.hash === "#targets") {
+        setActivePage("targets");
+      }
+    }
+    function handleHashChange() {
+      if (window.location.hash === "#targets") {
+        setActivePage("targets");
+      }
+    }
+    window.addEventListener("popstate", handlePopState);
+    window.addEventListener("hashchange", handleHashChange);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("hashchange", handleHashChange);
+    };
+  }, []);
+
+  const handleAdminAuthenticated = useCallback(
+    async (token, user) => {
+      saveAuthToken(token);
+      setAuthToken(token);
+      setCurrentUser(user);
+      setIsAuthChecking(false);
+      setRoutePath("/admin");
+      if (typeof window !== "undefined" && window.location.pathname !== "/admin") {
+        window.history.replaceState(null, "", "/admin");
+      }
+      try {
+        const stateData = await trackerApi.fetchState(token);
+        hydrateStateFromBackend(stateData);
+      } catch {
+        // Admin profile works cleanly even without existing progress
+      }
+    },
+    [hydrateStateFromBackend],
+  );
+
+  const navigateTo = useCallback((nextPath, options = {}) => {
+    const target = normalizeAuthRoute(nextPath);
+    const hash = options.hash ? String(options.hash) : "";
+    const fullUrl = hash ? `${target}${hash.startsWith("#") ? hash : `#${hash}`}` : target;
+    setAuthPrefill({
+      email: options.email || "",
+      notice: options.notice || "",
+      step: options.step || "form",
+      otpMessage: options.otpMessage || "",
+      blockedMessage: options.blockedMessage || "",
+    });
+    setRoutePath(target);
+    if (typeof window !== "undefined") {
+      window.history.pushState(null, "", fullUrl);
+    }
+    if (hash) {
+      window.setTimeout(() => {
+        const el = document.getElementById(hash.replace(/^#/, ""));
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 80);
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
 
   useEffect(() => {
     function handleBeforePrint() {
@@ -250,8 +654,36 @@ export default function App() {
   const forceExpandUnits =
     isPrinting || searchQuery.trim().length > 0 || statusFilter !== "all";
 
+  useEffect(() => {
+    function handleHashChange() {
+      setActivePage(window.location.hash === "#targets" ? "targets" : "roadmap");
+    }
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
+
   const handleToggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    if (authToken) {
+      trackerApi
+        .saveProgress(authToken, {
+          completedIds,
+          revisedIds,
+          examDate,
+          alarmSetting: loadAlarmSetting(),
+          theme: nextTheme,
+        })
+        .catch(() => {});
+    }
+  }, [theme, authToken, completedIds, revisedIds, examDate]);
+
+  const handleSelectPage = useCallback((pageName) => {
+    setActivePage(pageName);
+    const nextHash = pageName === "targets" ? "#targets" : "#roadmap";
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, "", nextHash);
+    }
   }, []);
 
   const handleJumpToSubject = useCallback((subjectName) => {
@@ -327,7 +759,7 @@ export default function App() {
             }, 2400);
 
             addToast(
-              `Unit completed! Well done, Tanisha Chandel! (Unit ${meta.unit.unit}: ${meta.unit.title})`,
+              `Unit completed! Well done, ${studentName}! (Unit ${meta.unit.unit}: ${meta.unit.title})`,
               "success",
             );
           }
@@ -340,7 +772,7 @@ export default function App() {
             !completedSet.has(topicId)
           ) {
             addToast(
-              `Congratulations, Tanisha Chandel! All ${stats.overall.totalTopics} topics are now completed!`,
+              `Congratulations, ${studentName}! All ${stats.overall.totalTopics} topics are now completed!`,
               "success",
             );
           }
@@ -379,6 +811,7 @@ export default function App() {
       examDate,
       validTopicIds,
       stats.overall.totalTopics,
+      studentName,
       addToast,
       persistSnapshot,
     ],
@@ -447,11 +880,19 @@ export default function App() {
       }, 2400);
 
       addToast(
-        `Unit completed! Well done, Tanisha Chandel! (Unit ${unit.unit}: ${unit.title})`,
+        `Unit completed! Well done, ${studentName}! (Unit ${unit.unit}: ${unit.title})`,
         "success",
       );
     },
-    [completedSet, completedIds, revisedIds, examDate, persistSnapshot, addToast],
+    [
+      completedSet,
+      completedIds,
+      revisedIds,
+      examDate,
+      studentName,
+      persistSnapshot,
+      addToast,
+    ],
   );
 
   const handleRequestClearUnit = useCallback((unit) => {
@@ -507,6 +948,7 @@ export default function App() {
       revisedIds,
       examDate,
       testRecords,
+      studyTargets,
     });
     const jsonText = JSON.stringify(payload, null, 2);
     const blob = new Blob([jsonText], { type: "application/json" });
@@ -525,7 +967,7 @@ export default function App() {
       "Progress backup file downloaded successfully.",
       "success",
     );
-  }, [completedIds, revisedIds, examDate, testRecords, addToast]);
+  }, [completedIds, revisedIds, examDate, testRecords, studyTargets, addToast]);
 
   const handleImportFile = useCallback(
     async (file) => {
@@ -547,6 +989,28 @@ export default function App() {
         if (result.testRecords) {
           setTestRecords(result.testRecords);
           saveTestRecords(result.testRecords);
+          if (authToken) {
+            trackerApi
+              .replaceTestRecordsBulk(authToken, result.testRecords)
+              .catch(() => {});
+          }
+        }
+        if (result.studyTargets) {
+          setStudyTargets(result.studyTargets);
+          saveStudyTargets(result.studyTargets);
+          if (authToken) {
+            Promise.all(
+              result.studyTargets.map((targetItem) =>
+                trackerApi.saveTarget(authToken, {
+                  ...targetItem,
+                  resolvedTopics: resolveTargetTopics(
+                    targetItem.topicIds,
+                    topicLookup,
+                  ),
+                }),
+              ),
+            ).catch(() => {});
+          }
         }
 
         const nextStats = computeSyllabusStats(
@@ -571,7 +1035,7 @@ export default function App() {
         );
       }
     },
-    [validTopicIds, examDate, persistSnapshot, addToast],
+    [validTopicIds, examDate, authToken, topicLookup, persistSnapshot, addToast],
   );
 
   const handleSaveTestRecord = useCallback(
@@ -579,6 +1043,14 @@ export default function App() {
       const nextRecords = [...testRecords, newRecord];
       setTestRecords(nextRecords);
       const saved = saveTestRecords(nextRecords);
+      if (authToken) {
+        trackerApi.createTestRecord(authToken, newRecord).catch((err) => {
+          addToast(
+            err.message || "Could not save practice test marks right now.",
+            "warning",
+          );
+        });
+      }
       if (!saved) {
         addToast(
           "Could not save test marks to browser local storage. The score will stay for this session only.",
@@ -591,7 +1063,7 @@ export default function App() {
         );
       }
     },
-    [testRecords, addToast],
+    [testRecords, authToken, addToast],
   );
 
   const handleDeleteTestRecord = useCallback(
@@ -599,9 +1071,17 @@ export default function App() {
       const nextRecords = testRecords.filter((item) => item.id !== recordId);
       setTestRecords(nextRecords);
       saveTestRecords(nextRecords);
+      if (authToken) {
+        trackerApi.deleteTestRecord(authToken, recordId).catch((err) => {
+          addToast(
+            err.message || "Could not remove practice test marks right now.",
+            "warning",
+          );
+        });
+      }
       addToast("Practice test entry removed.", "info");
     },
-    [testRecords, addToast],
+    [testRecords, authToken, addToast],
   );
 
   const handleSaveExamDate = useCallback(
@@ -629,6 +1109,435 @@ export default function App() {
     setStatusFilter("all");
   }, []);
 
+  const syncTargetsQuietly = useCallback(
+    async (nextTargets, configOverride = emailConfig) => {
+      if (!configOverride.recipientEmail || !configOverride.appsScriptUrl) {
+        return;
+      }
+      setIsSyncingTargets(true);
+      try {
+        await syncTargetsToAppsScript({
+          config: configOverride,
+          targets: nextTargets,
+          topicLookup,
+        });
+        const stampedConfig = {
+          ...configOverride,
+          lastSyncedAt: new Date().toISOString(),
+        };
+        setEmailConfig(stampedConfig);
+        saveEmailConfig(stampedConfig);
+      } catch {
+        // Keep local target save intact even when offline or script URL needs adjustment
+      } finally {
+        setIsSyncingTargets(false);
+      }
+    },
+    [emailConfig, topicLookup],
+  );
+
+  const handleSaveTarget = useCallback(
+    (payload) => {
+      unlockAudioPlayback();
+      const nowIso = new Date().toISOString();
+      const targetId =
+        payload.id ||
+        `target-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const resolvedTopics = resolveTargetTopics(payload.topicIds, topicLookup);
+
+      let nextTargets;
+      if (payload.id) {
+        nextTargets = studyTargets.map((existing) =>
+          existing.id === payload.id
+            ? {
+                ...existing,
+                title: payload.title,
+                targetDate: payload.targetDate,
+                startTime: payload.startTime || "",
+                targetTime: payload.targetTime,
+                topicIds: payload.topicIds,
+                customTopicsText: payload.customTopicsText,
+                emailReminderEnabled: payload.emailReminderEnabled,
+                updatedAt: nowIso,
+              }
+            : existing,
+        );
+        addToast("Study target updated successfully.", "success");
+      } else {
+        const newTarget = {
+          id: targetId,
+          title: payload.title,
+          targetDate: payload.targetDate,
+          startTime: payload.startTime || "",
+          targetTime: payload.targetTime,
+          topicIds: payload.topicIds,
+          customTopicsText: payload.customTopicsText,
+          emailReminderEnabled: payload.emailReminderEnabled,
+          status: "active",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          completedAt: "",
+        };
+        nextTargets = [newTarget, ...studyTargets];
+        addToast(
+          `Study target saved for ${formatReadableDate(payload.targetDate)}.`,
+          "success",
+        );
+      }
+
+      setStudyTargets(nextTargets);
+      saveStudyTargets(nextTargets);
+      if (authToken) {
+        trackerApi
+          .saveTarget(authToken, {
+            id: targetId,
+            title: payload.title,
+            targetDate: payload.targetDate,
+            startTime: payload.startTime || "",
+            targetTime: payload.targetTime,
+            topicIds: payload.topicIds,
+            resolvedTopics,
+            customTopicsText: payload.customTopicsText,
+            emailReminderEnabled: payload.emailReminderEnabled,
+          })
+          .catch((err) => {
+            addToast(
+              err.message || "Could not save study target right now.",
+              "warning",
+            );
+          });
+      }
+      syncTargetsQuietly(nextTargets);
+    },
+    [studyTargets, authToken, topicLookup, addToast, syncTargetsQuietly],
+  );
+
+  const handleToggleTargetComplete = useCallback(
+    (targetId, alsoTickSyllabusTopics) => {
+      const target = studyTargets.find((item) => item.id === targetId);
+      if (!target) {
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const markingDone = target.status !== "completed";
+      const nextTargets = studyTargets.map((item) =>
+        item.id === targetId
+          ? {
+              ...item,
+              status: markingDone ? "completed" : "active",
+              completedAt: markingDone ? nowIso : "",
+              updatedAt: nowIso,
+            }
+          : item,
+      );
+
+      setStudyTargets(nextTargets);
+      saveStudyTargets(nextTargets);
+      if (authToken) {
+        trackerApi.toggleTarget(authToken, targetId).catch((err) => {
+          addToast(
+            err.message || "Could not update study target status right now.",
+            "warning",
+          );
+        });
+      }
+      syncTargetsQuietly(nextTargets);
+
+      let tickedSyllabusCount = 0;
+      if (markingDone && alsoTickSyllabusTopics && target.topicIds.length > 0) {
+        const nextSet = new Set(completedIds);
+        for (const id of target.topicIds) {
+          if (!nextSet.has(id)) {
+            nextSet.add(id);
+            tickedSyllabusCount += 1;
+          }
+        }
+        if (tickedSyllabusCount > 0) {
+          const nextCompleted = Array.from(nextSet);
+          setCompletedIds(nextCompleted);
+          persistSnapshot(nextCompleted, revisedIds, examDate);
+        }
+      }
+
+      if (markingDone) {
+        const topicMsg =
+          tickedSyllabusCount > 0
+            ? ` Also marked ${tickedSyllabusCount} syllabus ${
+                tickedSyllabusCount === 1 ? "topic" : "topics"
+              } completed.`
+            : "";
+        addToast(
+          `Target completed and saved to your history!${topicMsg}`,
+          "success",
+        );
+      } else {
+        addToast("Target moved back to Active Targets.", "info");
+      }
+    },
+    [
+      studyTargets,
+      completedIds,
+      revisedIds,
+      examDate,
+      authToken,
+      persistSnapshot,
+      syncTargetsQuietly,
+      addToast,
+    ],
+  );
+
+  const handleDeleteTarget = useCallback(
+    (targetId) => {
+      const nextTargets = studyTargets.filter((item) => item.id !== targetId);
+      setStudyTargets(nextTargets);
+      saveStudyTargets(nextTargets);
+      if (authToken) {
+        trackerApi.deleteTarget(authToken, targetId).catch((err) => {
+          addToast(
+            err.message || "Could not remove study target right now.",
+            "warning",
+          );
+        });
+      }
+      syncTargetsQuietly(nextTargets);
+      addToast("Study target removed.", "info");
+    },
+    [studyTargets, authToken, syncTargetsQuietly, addToast],
+  );
+
+  const handleSaveEmailConfig = useCallback(
+    (updatedConfig) => {
+      setEmailConfig(updatedConfig);
+      saveEmailConfig(updatedConfig);
+      addToast("Email reminder settings saved.", "success");
+    },
+    [addToast],
+  );
+
+  const handleSyncTargetsNow = useCallback(
+    async (configOverride = emailConfig) => {
+      if (!configOverride.recipientEmail || !configOverride.appsScriptUrl) {
+        addToast(
+          "Please fill in both your Gmail address and Google Apps Script Web App link.",
+          "warning",
+        );
+        return;
+      }
+
+      setIsSyncingTargets(true);
+      try {
+        await syncTargetsToAppsScript({
+          config: configOverride,
+          targets: studyTargets,
+          topicLookup,
+        });
+        const stamped = {
+          ...configOverride,
+          lastSyncedAt: new Date().toISOString(),
+        };
+        setEmailConfig(stamped);
+        saveEmailConfig(stamped);
+        addToast(
+          "Targets synced to Google Sheets for automatic morning reminder emails.",
+          "success",
+        );
+      } catch (err) {
+        addToast(err.message || "Could not sync targets to Apps Script.", "error");
+      } finally {
+        setIsSyncingTargets(false);
+      }
+    },
+    [emailConfig, studyTargets, topicLookup, addToast],
+  );
+
+  const handleSendReminderNow = useCallback(
+    async (singleTarget = null) => {
+      const hasAppsScript = Boolean(
+        emailConfig.recipientEmail && emailConfig.appsScriptUrl,
+      );
+      if (!authToken && !hasAppsScript) {
+        addToast(
+          "Sign in with your account or configure a Google Apps Script link first.",
+          "warning",
+        );
+        return;
+      }
+
+      const todayStr = getLocalDateString();
+      const tomorrowStr = addDaysToDateString(todayStr, 1);
+
+      let listToSend;
+      let targetDateLabel;
+
+      if (singleTarget) {
+        listToSend = [singleTarget];
+        targetDateLabel = formatReadableDate(singleTarget.targetDate);
+      } else {
+        const tomorrowTargets = studyTargets.filter(
+          (t) =>
+            t.status === "active" &&
+            t.targetDate === tomorrowStr &&
+            t.emailReminderEnabled !== false,
+        );
+        if (tomorrowTargets.length > 0) {
+          listToSend = tomorrowTargets;
+          targetDateLabel = `Tomorrow (${formatReadableDate(tomorrowStr)})`;
+        } else {
+          listToSend = studyTargets.filter((t) => t.status === "active").slice(0, 5);
+          targetDateLabel = listToSend[0]
+            ? formatReadableDate(listToSend[0].targetDate)
+            : formatReadableDate(todayStr);
+        }
+      }
+
+      if (listToSend.length === 0) {
+        addToast(
+          "Add at least one active study target before sending a reminder email.",
+          "warning",
+        );
+        return;
+      }
+
+      const greetingName =
+        emailConfig.studentName || currentUser?.fullName || studentName;
+      const recipientAddress =
+        emailConfig.recipientEmail || currentUser?.email || "";
+
+      setIsSendingEmail(true);
+      try {
+        if (authToken) {
+          const response = await trackerApi.sendTargetReminderEmail(authToken, {
+            targetIds: listToSend.map((t) => t.id),
+            recipientEmail: recipientAddress,
+            studentName: greetingName,
+            targetDateLabel,
+          });
+          addToast(
+            response.message ||
+              `Professional reminder email sent to ${recipientAddress}.`,
+            "success",
+          );
+        } else {
+          await sendInstantReminderViaAppsScript({
+            config: emailConfig,
+            allTargets: studyTargets,
+            targetsToEmail: listToSend,
+            topicLookup,
+            targetDateLabel,
+            greetingHeading: `Good Morning, ${greetingName}! Study Target Reminder (${targetDateLabel})`,
+            subjectLine: `NEET (UG) 2026 Study Target Reminder for ${greetingName} — ${targetDateLabel}`,
+          });
+          const stamped = {
+            ...emailConfig,
+            lastSyncedAt: new Date().toISOString(),
+          };
+          setEmailConfig(stamped);
+          saveEmailConfig(stamped);
+          addToast(
+            `Professional reminder email sent to ${emailConfig.recipientEmail}.`,
+            "success",
+          );
+        }
+      } catch (err) {
+        addToast(
+          err.message || "Could not send reminder email right now.",
+          "error",
+        );
+      } finally {
+        setIsSendingEmail(false);
+      }
+    },
+    [
+      authToken,
+      currentUser,
+      studentName,
+      emailConfig,
+      studyTargets,
+      topicLookup,
+      addToast,
+    ],
+  );
+
+  const activeTargetsCount = useMemo(
+    () => studyTargets.filter((t) => t.status === "active").length,
+    [studyTargets],
+  );
+
+  if (!isAuthChecking && routePath === "/admin") {
+    return (
+      <div className="app-shell">
+        <AdminPanelPage
+          theme={theme}
+          authToken={authToken}
+          currentUser={currentUser}
+          onToggleTheme={handleToggleTheme}
+          onAdminAuthenticated={handleAdminAuthenticated}
+          onNavigate={navigateTo}
+          onLogout={handleLogout}
+          onNotify={addToast}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </div>
+    );
+  }
+
+  if (
+    !isAuthChecking &&
+    !currentUser &&
+    (routePath === "/login" ||
+      routePath === "/register" ||
+      routePath === "/forgot-password")
+  ) {
+    const authMode =
+      routePath === "/register"
+        ? "register"
+        : routePath === "/forgot-password"
+          ? "forgot"
+          : "login";
+
+    return (
+      <div className="app-shell">
+        <AuthPortalPage
+          key={`${authMode}-${authPrefill.email}-${authPrefill.step}-${authPrefill.blockedMessage ? "blk" : "ok"}`}
+          mode={authMode}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onNavigate={navigateTo}
+          onAuthSuccess={handleAuthSuccess}
+          onNotify={addToast}
+          prefillEmail={authPrefill.email}
+          prefillNotice={authPrefill.notice}
+          prefillStep={authPrefill.step}
+          prefillOtpMessage={authPrefill.otpMessage}
+          prefillBlockedMessage={authPrefill.blockedMessage}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </div>
+    );
+  }
+
+  if (!isAuthChecking && !currentUser) {
+    return (
+      <div className="app-shell">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
+        <main id="main-content" className="main-content flex-1">
+          <LandingPage
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onNavigate={navigateTo}
+            onNotify={addToast}
+          />
+        </main>
+        <Footer theme={theme} currentUser={null} onNavigate={navigateTo} />
+        <BackToTop />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
@@ -638,76 +1547,182 @@ export default function App() {
       <div className="print-only-header" aria-hidden="true">
         <h1>NEET (UG) 2026 Syllabus Checklist and Progress Tracker</h1>
         <p>
-          Student: Tanisha Chandel &middot; Overall Progress:{" "}
+          Student: {studentName} &middot; Overall Progress:{" "}
           {stats.overall.completedTopics} of {stats.overall.totalTopics} topics completed ({stats.overall.completedPercent}%) &middot; Revised:{" "}
           {stats.overall.revisedTopics} of {stats.overall.totalTopics} topics ({stats.overall.revisedPercent}%)
         </p>
       </div>
 
-      <Header theme={theme} onToggleTheme={handleToggleTheme} />
-
-      <HeroCarousel overall={stats.overall} />
-
-      <StickyProgressBar
-        overall={stats.overall}
-        subjects={stats.subjects}
-        onSelectSubject={handleJumpToSubject}
+      <Header
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        currentUser={currentUser}
+        onLogout={handleLogout}
+        onJumpToAuth={() => navigateTo("/login")}
       />
 
-      <main id="main-content" className="main-content flex-1 py-6 sm:py-8">
-        <DashboardSummary
-          overall={stats.overall}
-          subjects={stats.subjects}
-          nextIncompleteTopic={stats.nextIncompleteTopic}
-          examDate={examDate}
-          onSaveExamDate={handleSaveExamDate}
-          onSelectSubject={handleJumpToSubject}
-          onContinueNextTopic={handleContinueNextTopic}
-          storageAvailable={storageAvailable}
-          testRecords={testRecords}
-          isTestFormOpen={isTestFormOpen}
-          onToggleTestForm={setIsTestFormOpen}
-          onSaveTestRecord={handleSaveTestRecord}
-          onDeleteTestRecord={handleDeleteTestRecord}
-        />
+      {isAuthChecking ? (
+        <main id="main-content" className="main-content flex-1 py-12">
+          <div className="tracker-container flex items-center justify-center">
+            <div className="card border rounded-4 shadow-sm p-6 text-center max-w-md w-full">
+              <div
+                className="spinner-border text-primary mx-auto mb-3"
+                role="status"
+                aria-hidden="true"
+              />
+              <h2 className="text-base font-extrabold mb-1 text-[var(--text-primary)]">
+                Loading Your NEET (UG) 2026 Workspace
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0">
+                Keep trust — securely restoring your saved syllabus progress, test marks, and study targets.
+              </p>
+            </div>
+          </div>
+        </main>
+      ) : (
+        <>
+          <nav
+            className="page-switcher-bar d-print-none"
+            aria-label="Primary application pages"
+          >
+            <div className="tracker-container py-2">
+              <div className="grid grid-cols-2 sm:inline-flex gap-2">
+                <button
+                  type="button"
+                  className={`page-nav-pill btn btn-sm rounded-pill px-3 py-1.5 font-bold d-inline-flex align-items-center justify-center gap-2 ${
+                    activePage === "roadmap" ? "btn-primary shadow-xs" : "btn-outline-secondary"
+                  }`}
+                  onClick={() => handleSelectPage("roadmap")}
+                  aria-current={activePage === "roadmap" ? "page" : undefined}
+                >
+                  <span>Syllabus Roadmap</span>
+                  <span className="badge rounded-pill bg-white text-dark border text-[10.5px] tabular-nums">
+                    {stats.overall.completedPercent}%
+                  </span>
+                </button>
 
-        <Toolbar
-          activeSubject={activeSubject}
-          onSelectSubject={setActiveSubject}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          statusFilter={statusFilter}
-          onStatusFilterChange={setStatusFilter}
-          filterCounts={filterCounts}
-          onExpandAll={handleExpandAll}
-          onCollapseAll={handleCollapseAll}
-          onExportProgress={handleExportProgress}
-          onImportFile={handleImportFile}
-          onRequestResetAll={handleRequestResetAll}
-          onPrint={handlePrint}
-        />
+                <button
+                  type="button"
+                  className={`page-nav-pill btn btn-sm rounded-pill px-3 py-1.5 font-bold d-inline-flex align-items-center justify-center gap-2 ${
+                    activePage === "targets" ? "btn-primary shadow-xs" : "btn-outline-secondary"
+                  }`}
+                  onClick={() => handleSelectPage("targets")}
+                  aria-current={activePage === "targets" ? "page" : undefined}
+                >
+                  <span>Study Target Page</span>
+                  <span className="badge rounded-pill bg-white text-dark border text-[10.5px] tabular-nums">
+                    {activeTargetsCount}
+                  </span>
+                </button>
 
-        <RoadmapSection
-          visibleSubjects={visibleSubjects}
-          subjectMap={stats.subjectMap}
-          unitMap={stats.unitMap}
-          completedSet={completedSet}
-          revisedSet={revisedSet}
-          expandedUnitIds={expandedUnitIds}
-          forceExpandUnits={forceExpandUnits}
-          searchQuery={searchQuery}
-          statusFilter={statusFilter}
-          highlightedTopicId={highlightedTopicId}
-          justCompletedUnitId={justCompletedUnitId}
-          onToggleTopicCheck={handleToggleTopicCheck}
-          onToggleUnitExpand={handleToggleUnitExpand}
-          onMarkUnitComplete={handleMarkUnitComplete}
-          onRequestClearUnit={handleRequestClearUnit}
-          onResetFilters={handleResetFilters}
-        />
-      </main>
+                {currentUser.role === "admin" && (
+                  <button
+                    type="button"
+                    className="page-nav-pill btn btn-outline-success btn-sm rounded-pill px-3 py-1.5 font-bold d-inline-flex align-items-center justify-center gap-1.5"
+                    onClick={() => navigateTo("/admin")}
+                  >
+                    <span>Admin Panel</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </nav>
 
-      <Footer theme={theme} />
+          {activePage === "roadmap" ? (
+            <>
+              <HeroCarousel
+                key={`hero-${currentUser.id}`}
+                overall={stats.overall}
+                studentName={studentName}
+              />
+
+              <StickyProgressBar
+                overall={stats.overall}
+                subjects={stats.subjects}
+                onSelectSubject={handleJumpToSubject}
+              />
+
+              <main id="main-content" className="main-content flex-1 py-6 sm:py-8">
+                <DashboardSummary
+                  key={`dash-${currentUser.id}`}
+                  studentName={studentName}
+                  overall={stats.overall}
+                  subjects={stats.subjects}
+                  nextIncompleteTopic={stats.nextIncompleteTopic}
+                  examDate={examDate}
+                  onSaveExamDate={handleSaveExamDate}
+                  onSelectSubject={handleJumpToSubject}
+                  onContinueNextTopic={handleContinueNextTopic}
+                  storageAvailable={storageAvailable}
+                  testRecords={testRecords}
+                  isTestFormOpen={isTestFormOpen}
+                  onToggleTestForm={setIsTestFormOpen}
+                  onSaveTestRecord={handleSaveTestRecord}
+                  onDeleteTestRecord={handleDeleteTestRecord}
+                />
+
+                <Toolbar
+                  activeSubject={activeSubject}
+                  onSelectSubject={setActiveSubject}
+                  searchQuery={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  statusFilter={statusFilter}
+                  onStatusFilterChange={setStatusFilter}
+                  filterCounts={filterCounts}
+                  onExpandAll={handleExpandAll}
+                  onCollapseAll={handleCollapseAll}
+                  onExportProgress={handleExportProgress}
+                  onImportFile={handleImportFile}
+                  onRequestResetAll={handleRequestResetAll}
+                  onPrint={handlePrint}
+                />
+
+                <RoadmapSection
+                  visibleSubjects={visibleSubjects}
+                  subjectMap={stats.subjectMap}
+                  unitMap={stats.unitMap}
+                  completedSet={completedSet}
+                  revisedSet={revisedSet}
+                  expandedUnitIds={expandedUnitIds}
+                  forceExpandUnits={forceExpandUnits}
+                  searchQuery={searchQuery}
+                  statusFilter={statusFilter}
+                  highlightedTopicId={highlightedTopicId}
+                  justCompletedUnitId={justCompletedUnitId}
+                  onToggleTopicCheck={handleToggleTopicCheck}
+                  onToggleUnitExpand={handleToggleUnitExpand}
+                  onMarkUnitComplete={handleMarkUnitComplete}
+                  onRequestClearUnit={handleRequestClearUnit}
+                  onResetFilters={handleResetFilters}
+                />
+              </main>
+            </>
+          ) : (
+            <main id="main-content" className="main-content flex-1 py-6 sm:py-8">
+              <TargetPlannerPage
+                key={`targets-${currentUser.id}`}
+                currentUser={currentUser}
+                studentName={studentName}
+                targets={studyTargets}
+                topicLookup={topicLookup}
+                completedSet={completedSet}
+                emailConfig={emailConfig}
+                isSyncing={isSyncingTargets}
+                isSendingEmail={isSendingEmail}
+                onSaveTarget={handleSaveTarget}
+                onDeleteTarget={handleDeleteTarget}
+                onToggleTargetComplete={handleToggleTargetComplete}
+                onSaveEmailConfig={handleSaveEmailConfig}
+                onSyncNow={handleSyncTargetsNow}
+                onSendReminderNow={handleSendReminderNow}
+                onNotify={addToast}
+              />
+            </main>
+          )}
+        </>
+      )}
+
+      <Footer theme={theme} currentUser={currentUser} onNavigate={navigateTo} />
 
       <BackToTop />
 
@@ -719,6 +1734,128 @@ export default function App() {
         onConfirm={handleConfirmModalAction}
         onCancel={() => setConfirmState(null)}
       />
+
+      {preStartAlertTarget && (
+        <div
+          className="confirm-modal-overlay fixed inset-0 flex items-center justify-center p-4"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setPreStartAlertTarget(null);
+            }
+          }}
+        >
+          <div
+            className="confirm-modal-card w-full max-w-md rounded-4 p-5 shadow-lg flex flex-col gap-3.5"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="prestart-alert-title"
+          >
+            <div className="flex items-start gap-3">
+              <span
+                className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: "var(--color-warning-soft)",
+                  color: "var(--color-warning)",
+                  border: "1px solid var(--color-warning-border)",
+                }}
+                aria-hidden="true"
+              >
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15.5 14" />
+                </svg>
+              </span>
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--color-warning)] block mb-0.5">
+                  5-Minute Target Start Reminder
+                </span>
+                <h2
+                  id="prestart-alert-title"
+                  className="text-lg sm:text-xl font-extrabold mb-1 text-[var(--text-primary)]"
+                >
+                  Starting in ~{preStartAlertTarget.minutesLeft}{" "}
+                  {preStartAlertTarget.minutesLeft === 1 ? "Minute" : "Minutes"}!
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0 leading-relaxed">
+                  Get ready for your planned study task right on time:
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-1.5 text-xs">
+              <div className="font-bold text-sm text-[var(--text-primary)]">
+                {preStartAlertTarget.title}
+              </div>
+              <div className="font-semibold text-[var(--color-success)]">
+                {formatTime12Hour(preStartAlertTarget.startTime)} &ndash;{" "}
+                {formatTime12Hour(preStartAlertTarget.targetTime)}
+                {formatDurationLabel(
+                  preStartAlertTarget.startTime,
+                  preStartAlertTarget.targetTime,
+                )
+                  ? ` (${formatDurationLabel(
+                      preStartAlertTarget.startTime,
+                      preStartAlertTarget.targetTime,
+                    )} allocated)`
+                  : ""}
+              </div>
+              {(() => {
+                const resolved = resolveTargetTopics(
+                  preStartAlertTarget.topicIds,
+                  topicLookup,
+                );
+                if (resolved.length === 0) {
+                  return null;
+                }
+                return (
+                  <ul className="pl-4 mb-0 text-[var(--text-secondary)]">
+                    {resolved.slice(0, 4).map((tp) => (
+                      <li key={tp.id}>
+                        <strong>{tp.subject}:</strong> {tp.text}
+                      </li>
+                    ))}
+                  </ul>
+                );
+              })()}
+              {preStartAlertTarget.customTopicsText && (
+                <div className="text-[var(--text-secondary)] italic">
+                  Notes: {preStartAlertTarget.customTopicsText}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                className="btn btn-outline-secondary rounded-3 font-semibold px-3.5 py-2 text-xs sm:text-sm"
+                onClick={() => {
+                  setPreStartAlertTarget(null);
+                  handleSelectPage("targets");
+                }}
+              >
+                Open Study Target Page
+              </button>
+              <button
+                type="button"
+                className="btn contact-submit-green rounded-3 font-bold px-4 py-2 text-xs sm:text-sm"
+                onClick={() => setPreStartAlertTarget(null)}
+              >
+                I&apos;m Ready — Start Studying
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

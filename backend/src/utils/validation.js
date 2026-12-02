@@ -1,0 +1,176 @@
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const NAME_REGEX = /^[A-Za-z][A-Za-z\s'.-]{1,78}$/;
+const OTP_REGEX = /^\d{6}$/;
+
+function normalizeEmail(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function normalizePhone(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits;
+}
+
+function validateNameField(value, fieldLabel) {
+  const clean = String(value || "").trim();
+  if (!clean) {
+    return `${fieldLabel} is required.`;
+  }
+  if (clean.length < 2) {
+    return `${fieldLabel} must be at least 2 characters.`;
+  }
+  if (!NAME_REGEX.test(clean)) {
+    return `${fieldLabel} should contain letters only.`;
+  }
+  return "";
+}
+
+function validateEmailField(value) {
+  const clean = normalizeEmail(value);
+  if (!clean) {
+    return "Email address is required.";
+  }
+  if (!EMAIL_REGEX.test(clean)) {
+    return "Please enter a valid email address.";
+  }
+  return "";
+}
+
+function validatePhoneField(value) {
+  const digits = normalizePhone(value);
+  if (!digits) {
+    return "Phone number is required.";
+  }
+  if (digits.length < 10 || digits.length > 15) {
+    return "Phone number must contain between 10 and 15 digits.";
+  }
+  return "";
+}
+
+function validateLocationField(value) {
+  const clean = String(value || "").trim();
+  if (!clean) {
+    return "City or location is required.";
+  }
+  if (clean.length < 2 || clean.length > 140) {
+    return "Location must be between 2 and 140 characters.";
+  }
+  return "";
+}
+
+function validatePasswordField(value, fieldLabel = "Password") {
+  const raw = String(value || "");
+  if (!raw) {
+    return `${fieldLabel} is required.`;
+  }
+  if (raw.length < 6) {
+    return `${fieldLabel} must be at least 6 characters long.`;
+  }
+  if (!/[A-Za-z]/.test(raw) || !/\d/.test(raw)) {
+    return `${fieldLabel} must include at least one letter and one number.`;
+  }
+  return "";
+}
+
+function validateRegistrationInput(body) {
+  const errors = {};
+  const firstNameErr = validateNameField(body.firstName, "First name");
+  const lastNameErr = validateNameField(body.lastName, "Last name");
+  const emailErr = validateEmailField(body.email);
+  const phoneErr = validatePhoneField(body.phone);
+  const locationErr = validateLocationField(body.location);
+  const passwordErr = validatePasswordField(body.password, "Password");
+
+  if (firstNameErr) errors.firstName = firstNameErr;
+  if (lastNameErr) errors.lastName = lastNameErr;
+  if (emailErr) errors.email = emailErr;
+  if (phoneErr) errors.phone = phoneErr;
+  if (locationErr) errors.location = locationErr;
+  if (passwordErr) errors.password = passwordErr;
+
+  if (String(body.confirmPassword || "") !== String(body.password || "")) {
+    errors.confirmPassword = "Passwords do not match.";
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    cleaned: {
+      firstName: String(body.firstName || "").trim(),
+      lastName: String(body.lastName || "").trim(),
+      email: normalizeEmail(body.email),
+      phone: normalizePhone(body.phone),
+      location: String(body.location || "").trim(),
+      password: String(body.password || ""),
+    },
+  };
+}
+
+function validateLoginInput(body) {
+  const errors = {};
+  const emailErr = validateEmailField(body.email);
+  if (emailErr) errors.email = emailErr;
+  if (!String(body.password || "")) {
+    errors.password = "Password is required.";
+  }
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    cleaned: {
+      email: normalizeEmail(body.email),
+      password: String(body.password || ""),
+    },
+  };
+}
+
+function validateOtpCode(otp) {
+  const clean = String(otp || "").trim();
+  if (!OTP_REGEX.test(clean)) {
+    return { valid: false, error: "Please enter a valid 6-digit OTP code.", cleaned: clean };
+  }
+  return { valid: true, error: "", cleaned: clean };
+}
+
+function validateFeedbackInput(body) {
+  const errors = {};
+  const cleanName = String(body.name || "").trim();
+  const cleanMessage = String(body.message || "").trim();
+  const emailErr = validateEmailField(body.email);
+
+  if (!cleanName || cleanName.length < 2) {
+    errors.name = "Please enter your name (at least 2 characters).";
+  } else if (cleanName.length > 120) {
+    errors.name = "Name cannot exceed 120 characters.";
+  }
+
+  if (emailErr) {
+    errors.email = emailErr;
+  }
+
+  if (!cleanMessage || cleanMessage.length < 3) {
+    errors.message = "Please enter your feedback message (at least 3 characters).";
+  } else if (cleanMessage.length > 2000) {
+    errors.message = "Feedback message cannot exceed 2000 characters.";
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    cleaned: {
+      name: cleanName,
+      email: normalizeEmail(body.email),
+      message: cleanMessage,
+    },
+  };
+}
+
+module.exports = {
+  normalizeEmail,
+  normalizePhone,
+  validateEmailField,
+  validatePasswordField,
+  validateRegistrationInput,
+  validateLoginInput,
+  validateOtpCode,
+  validateFeedbackInput,
+};

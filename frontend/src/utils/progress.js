@@ -36,6 +36,29 @@ export function getSubjectSlug(subjectName) {
 }
 
 /**
+ * Prefixes a student's name cleanly with "Dr." without duplicating an existing prefix.
+ */
+export function formatDoctorName(nameOrUser, fallback = "Future Doctor") {
+  const raw =
+    nameOrUser && typeof nameOrUser === "object"
+      ? String(
+          nameOrUser.fullName ||
+            `${nameOrUser.firstName || ""} ${nameOrUser.lastName || ""}`,
+        ).trim()
+      : String(nameOrUser || "").trim();
+
+  if (!raw) {
+    return fallback;
+  }
+
+  const stripped = raw.replace(/^dr\.?\s+/i, "").trim();
+  if (!stripped) {
+    return fallback;
+  }
+  return `Dr. ${stripped}`;
+}
+
+/**
  * Computes overall, subject-level, and unit-level statistics dynamically from SYLLABUS.
  */
 export function computeSyllabusStats(syllabus, completedSet, revisedSet) {

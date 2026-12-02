@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables (keep templates)
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+!.env.example
+
+# Build outputs
+dist/
+**/dist/
+**/dist-ssr/
+
+# Logs and OS files
+logs/
+*.log
+npm-debug.log*
+.DS_Store

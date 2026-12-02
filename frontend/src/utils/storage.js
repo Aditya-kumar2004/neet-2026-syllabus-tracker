@@ -2,6 +2,8 @@ export const STORAGE_KEY = "neet2026_progress_v1";
 export const THEME_STORAGE_KEY = "neet2026_theme_v1";
 export const TEST_RECORDS_STORAGE_KEY = "neet2026_test_records_v1";
 export const ALARM_STORAGE_KEY = "neet2026_alarm_v1";
+export const TARGETS_STORAGE_KEY = "neet2026_targets_v1";
+export const EMAIL_CONFIG_STORAGE_KEY = "neet2026_email_config_v1";
 
 /**
  * Checks whether browser local storage is readable and writable.
@@ -117,16 +119,18 @@ export function buildExportPayload({
   revisedIds,
   examDate,
   testRecords = [],
+  studyTargets = [],
 }) {
   return {
     application: "NEET (UG) 2026 Syllabus Roadmap and Progress Tracker",
     student: "Tanisha Chandel",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     completedIds: Array.from(new Set(completedIds)),
     revisedIds: Array.from(new Set(revisedIds)),
     examDate: examDate || "",
     testRecords: Array.isArray(testRecords) ? testRecords : [],
+    studyTargets: Array.isArray(studyTargets) ? studyTargets : [],
   };
 }
 
@@ -340,14 +344,178 @@ export function validateImportedProgress(rawText, validTopicIds) {
     ? parsed.testRecords.map(sanitizeTestRecord).filter(Boolean)
     : null;
 
+  const studyTargets = Array.isArray(parsed.studyTargets)
+    ? parsed.studyTargets
+        .map((item) => sanitizeStudyTarget(item, validTopicIds))
+        .filter(Boolean)
+    : null;
+
   return {
     ok: true,
     completedIds: validCompleted,
     revisedIds: validRevised,
     examDate,
     testRecords,
+    studyTargets,
     ignoredCount,
   };
+}
+
+/**
+ * Sanitizes a single study target entry safely.
+ */
+function sanitizeStudyTarget(item, validTopicIds = null) {
+  if (!item || typeof item !== "object") {
+    return null;
+  }
+
+  const targetDate =
+    typeof item.targetDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.targetDate)
+      ? item.targetDate
+      : "";
+  if (!targetDate) {
+    return null;
+  }
+
+  const startTime =
+    typeof item.startTime === "string" && /^\d{2}:\d{2}$/.test(item.startTime)
+      ? item.startTime
+      : "";
+
+  const targetTime =
+    typeof item.targetTime === "string" && /^\d{2}:\d{2}$/.test(item.targetTime)
+      ? item.targetTime
+      : "21:00";
+
+  const rawTopicIds = Array.isArray(item.topicIds)
+    ? Array.from(new Set(item.topicIds.filter((id) => typeof id === "string")))
+    : [];
+
+  const topicIds = validTopicIds
+    ? rawTopicIds.filter((id) => validTopicIds.has(id))
+    : rawTopicIds;
+
+  const customTopicsText =
+    typeof item.customTopicsText === "string" ? item.customTopicsText.trim() : "";
+
+  const title =
+    typeof item.title === "string" && item.title.trim()
+      ? item.title.trim()
+      : "Daily Study Target";
+
+  const status = item.status === "completed" ? "completed" : "active";
+
+  return {
+    id:
+      typeof item.id === "string" && item.id
+        ? item.id
+        : `target-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title,
+    topicIds,
+    customTopicsText,
+    targetDate,
+    startTime,
+    targetTime,
+    emailReminderEnabled: item.emailReminderEnabled !== false,
+    status,
+    createdAt:
+      typeof item.createdAt === "string" && item.createdAt
+        ? item.createdAt
+        : new Date().toISOString(),
+    updatedAt:
+      typeof item.updatedAt === "string" && item.updatedAt
+        ? item.updatedAt
+        : new Date().toISOString(),
+    completedAt:
+      status === "completed" && typeof item.completedAt === "string"
+        ? item.completedAt
+        : "",
+  };
+}
+
+export function loadStudyTargets(validTopicIds = null) {
+  if (!checkStorageAvailable()) {
+    return [];
+  }
+  try {
+    const raw = window.localStorage.getItem(TARGETS_STORAGE_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed
+      .map((item) => sanitizeStudyTarget(item, validTopicIds))
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export function saveStudyTargets(targets) {
+  try {
+    window.localStorage.setItem(TARGETS_STORAGE_KEY, JSON.stringify(targets));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadEmailConfig() {
+  const defaultConfig = {
+    recipientEmail: "",
+    studentName: "Tanisha Chandel",
+    appsScriptUrl: "",
+    morningReminderHour: "07:00",
+    lastSyncedAt: "",
+  };
+  if (!checkStorageAvailable()) {
+    return defaultConfig;
+  }
+  try {
+    const raw = window.localStorage.getItem(EMAIL_CONFIG_STORAGE_KEY);
+    if (!raw) {
+      return defaultConfig;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") {
+      return defaultConfig;
+    }
+    return {
+      recipientEmail:
+        typeof parsed.recipientEmail === "string"
+          ? parsed.recipientEmail.trim()
+          : "",
+      studentName:
+        typeof parsed.studentName === "string" && parsed.studentName.trim()
+          ? parsed.studentName.trim()
+          : "Tanisha Chandel",
+      appsScriptUrl:
+        typeof parsed.appsScriptUrl === "string"
+          ? parsed.appsScriptUrl.trim()
+          : "",
+      morningReminderHour:
+        typeof parsed.morningReminderHour === "string" &&
+        /^\d{2}:\d{2}$/.test(parsed.morningReminderHour)
+          ? parsed.morningReminderHour
+          : "07:00",
+      lastSyncedAt:
+        typeof parsed.lastSyncedAt === "string" ? parsed.lastSyncedAt : "",
+    };
+  } catch {
+    return defaultConfig;
+  }
+}
+
+export function saveEmailConfig(config) {
+  try {
+    window.localStorage.setItem(EMAIL_CONFIG_STORAGE_KEY, JSON.stringify(config));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

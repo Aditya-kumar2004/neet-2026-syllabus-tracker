@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   playSingleChime,
   startAlarmLoop,
@@ -7,20 +7,23 @@ import {
 } from "../utils/alarmAudio";
 import { loadAlarmSetting, saveAlarmSetting } from "../utils/storage";
 
-const MOTIVATION_QUOTES = [
-  "Small steps every day build big results. One topic finished today brings you one step closer to becoming a doctor.",
-  "Do not worry about the whole syllabus at once. Just finish the next topic in front of you with calm focus.",
-  "Every hour you study today gives you strength and confidence inside the examination hall.",
-  "Mistakes in practice tests are your best teachers. Review them, learn from them, and grow stronger.",
-  "Steady daily effort beats last-minute rushing. Keep going at a calm and steady pace.",
-  "Believe in your hard work, Tanisha Chandel. One day you will wear the white medical coat with pride.",
-  "Revision turns what you read once into clear memory you can trust during the examination.",
-  "Stay patient and trust your daily study plan. Tough topics become easy after careful practice.",
-  "Focus on completing one single topic at a time, and watch your progress climb steadily.",
-  "Your future patients will thank you for the kindness, focus, and discipline you are building right now.",
-  "Take a deep breath, stay positive, and give your honest best to this study session.",
-  "Hard work done quietly every day brings proud results on examination day.",
-];
+function buildMotivationQuotes(studentName) {
+  const name = studentName || "Doctor Aspirant";
+  return [
+    "Small steps every day build big results. One topic finished today brings you one step closer to becoming a doctor.",
+    "Do not worry about the whole syllabus at once. Just finish the next topic in front of you with calm focus.",
+    "Every hour you study today gives you strength and confidence inside the examination hall.",
+    "Mistakes in practice tests are your best teachers. Review them, learn from them, and grow stronger.",
+    "Steady daily effort beats last-minute rushing. Keep going at a calm and steady pace.",
+    `Believe in your hard work, ${name}. One day you will wear the white medical coat with pride.`,
+    "Revision turns what you read once into clear memory you can trust during the examination.",
+    "Stay patient and trust your daily study plan. Tough topics become easy after careful practice.",
+    "Focus on completing one single topic at a time, and watch your progress climb steadily.",
+    "Your future patients will thank you for the kindness, focus, and discipline you are building right now.",
+    "Take a deep breath, stay positive, and give your honest best to this study session.",
+    "Hard work done quietly every day brings proud results on examination day.",
+  ];
+}
 
 const QUOTE_BACKDROPS = [
   { src: "assets/carousel-doctor.jpg", objectPosition: "50% 24%" },
@@ -35,19 +38,6 @@ const QUOTE_BACKDROPS = [
   { src: "assets/carousel-chemistry-lab.svg", objectPosition: "50% 50%" },
   { src: "assets/carousel-care-pulse.svg", objectPosition: "50% 50%" },
   { src: "assets/carousel-night-dedication.svg", objectPosition: "50% 50%" },
-];
-
-const QUOTE_TRACK_ITEMS = [
-  ...MOTIVATION_QUOTES.map((text, idx) => ({
-    id: `quote-${idx}`,
-    text,
-    ...QUOTE_BACKDROPS[idx % QUOTE_BACKDROPS.length],
-  })),
-  {
-    id: "quote-loop-clone",
-    text: MOTIVATION_QUOTES[0],
-    ...QUOTE_BACKDROPS[0],
-  },
 ];
 
 function formatClockDigits(num) {
@@ -162,7 +152,30 @@ function AnalogClockWatch({ now }) {
   );
 }
 
-export default function AlarmClockCard({ onOpenTestGiven }) {
+export default function AlarmClockCard({
+  onOpenTestGiven,
+  studentName = "Aspirant",
+}) {
+  const motivationQuotes = useMemo(
+    () => buildMotivationQuotes(studentName),
+    [studentName],
+  );
+  const quoteTrackItems = useMemo(
+    () => [
+      ...motivationQuotes.map((text, idx) => ({
+        id: `quote-${idx}`,
+        text,
+        ...QUOTE_BACKDROPS[idx % QUOTE_BACKDROPS.length],
+      })),
+      {
+        id: "quote-loop-clone",
+        text: motivationQuotes[0],
+        ...QUOTE_BACKDROPS[0],
+      },
+    ],
+    [motivationQuotes],
+  );
+  const quoteCount = motivationQuotes.length;
   const [now, setNow] = useState(() => new Date());
   const [alarmSetting, setAlarmSetting] = useState(() => loadAlarmSetting());
   const [draftTime, setDraftTime] = useState(
@@ -234,9 +247,7 @@ export default function AlarmClockCard({ onOpenTestGiven }) {
 
     quoteTimerRef.current = window.setInterval(() => {
       setQuoteTransitionEnabled(true);
-      setQuoteTrackIndex((prev) =>
-        prev >= MOTIVATION_QUOTES.length ? MOTIVATION_QUOTES.length : prev + 1,
-      );
+      setQuoteTrackIndex((prev) => (prev >= quoteCount ? quoteCount : prev + 1));
     }, 5000);
 
     return () => {
@@ -244,7 +255,7 @@ export default function AlarmClockCard({ onOpenTestGiven }) {
         window.clearInterval(quoteTimerRef.current);
       }
     };
-  }, []);
+  }, [quoteCount]);
 
   useEffect(() => {
     return () => {
@@ -253,7 +264,7 @@ export default function AlarmClockCard({ onOpenTestGiven }) {
   }, []);
 
   function handleQuoteTransitionEnd() {
-    if (quoteTrackIndex === MOTIVATION_QUOTES.length) {
+    if (quoteTrackIndex === quoteCount) {
       setQuoteTransitionEnabled(false);
       setQuoteTrackIndex(0);
     }
@@ -556,7 +567,7 @@ export default function AlarmClockCard({ onOpenTestGiven }) {
           }}
           onTransitionEnd={handleQuoteTransitionEnd}
         >
-          {QUOTE_TRACK_ITEMS.map((item, index) => (
+          {quoteTrackItems.map((item, index) => (
             <div
               key={item.id}
               className="relative w-full h-full shrink-0 flex flex-col justify-end p-3.5 pt-11 sm:p-4 sm:pt-12"

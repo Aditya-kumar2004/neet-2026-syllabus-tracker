@@ -1,7 +1,13 @@
 import { useState } from "react";
+import { formatDoctorName } from "../utils/progress";
 
-export default function Footer({ theme = "light" }) {
+export default function Footer({
+  theme = "light",
+  currentUser = null,
+  onNavigate = null,
+}) {
   const [logoFailed, setLogoFailed] = useState(false);
+  const [ntaFailed, setNtaFailed] = useState(false);
   const isDark = theme === "dark";
 
   return (
@@ -22,24 +28,38 @@ export default function Footer({ theme = "light" }) {
 
       <div className="tracker-container relative z-10 py-6 pb-16 sm:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1.5fr_1fr] gap-5 pb-5 border-b border-[var(--border-subtle)]">
-          {/* Brand and student summary */}
+          {/* Brand and student summary using official NTA & emblem logos */}
           <div className="footer-info-block flex flex-col gap-2.5">
             <div className="flex items-center gap-2.5">
+              {!ntaFailed && (
+                <img
+                  src="assets/nta-logo.png"
+                  alt="National Testing Agency logo"
+                  className="w-11 h-11 rounded-3 bg-white p-1 border border-[var(--border-subtle)] object-contain shrink-0 shadow-xs"
+                  decoding="async"
+                  onError={() => setNtaFailed(true)}
+                />
+              )}
               {!logoFailed && (
                 <img
                   src="assets/favicon.png"
                   alt=""
                   aria-hidden="true"
                   className="w-8 h-8 rounded-full bg-white p-0.5 border border-[var(--border-subtle)] shrink-0"
+                  decoding="async"
                   onError={() => setLogoFailed(true)}
                 />
               )}
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-extrabold mb-0 text-[var(--text-primary)]">
                   NEET (UG) 2026 Study Tracker
                 </h2>
-                <p className="text-xs font-semibold text-[var(--text-secondary)] mb-0">
-                  Student: Tanisha Chandel
+                <p className="text-xs font-semibold text-[var(--text-secondary)] mb-0 truncate">
+                  {currentUser
+                    ? `${formatDoctorName(currentUser)}${
+                        currentUser.location ? ` · ${currentUser.location}` : ""
+                      }`
+                    : "Official Syllabus Study Portal"}
                 </p>
               </div>
             </div>
@@ -59,7 +79,11 @@ export default function Footer({ theme = "light" }) {
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
                 <path d="m9 12 2 2 4-4" />
               </svg>
-              <span>Progress is saved in this browser.</span>
+              <span>
+                {currentUser
+                  ? "Keep trust — your progress and information are securely stored and kept private."
+                  : "Register or sign in to keep your progress securely stored and receive OTP email alerts."}
+              </span>
             </p>
           </div>
 
@@ -130,9 +154,20 @@ export default function Footer({ theme = "light" }) {
 
         {/* Bottom credit bar */}
         <div className="pt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs font-medium text-[var(--text-muted)] mb-0">
-            NEET (UG) 2026 Personal Study Roadmap &middot; Physics, Chemistry, and Biology
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-xs font-medium text-[var(--text-muted)] mb-0">
+              NEET (UG) 2026 Personal Study Roadmap &middot; Physics, Chemistry, and Biology
+            </p>
+            {typeof onNavigate === "function" && (
+              <button
+                type="button"
+                className="btn btn-link btn-sm p-0 text-xs font-bold text-decoration-none text-[var(--text-muted)]"
+                onClick={() => onNavigate("/admin")}
+              >
+                Admin Panel
+              </button>
+            )}
+          </div>
 
           <a
             href="https://www.artifexweb.in/"

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatDoctorName } from "../utils/progress";
 
 function LogoSlot({ src, alt, shortLabel, fullLabel, className }) {
   const [hasFailed, setHasFailed] = useState(false);
@@ -28,10 +29,20 @@ function LogoSlot({ src, alt, shortLabel, fullLabel, className }) {
   );
 }
 
-export default function Header({ theme, onToggleTheme }) {
+export default function Header({
+  theme,
+  onToggleTheme,
+  currentUser = null,
+  onLogout,
+  onJumpToAuth,
+}) {
   const isDark = theme === "dark";
   const [titleLogoFailed, setTitleLogoFailed] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+
+  const badgeLabel = currentUser
+    ? formatDoctorName(currentUser)
+    : "NEET (UG) 2026 Personal Study Portal";
 
   return (
     <header className="site-header relative overflow-hidden">
@@ -55,52 +66,74 @@ export default function Header({ theme, onToggleTheme }) {
             National Testing Agency Official Syllabus Guide
           </span>
 
-          <button
-            type="button"
-            className="header-theme-toggle btn btn-outline-secondary d-inline-flex align-items-center justify-content-center shrink-0"
-            onClick={onToggleTheme}
-            aria-pressed={isDark}
-            aria-label={isDark ? "Switch to light white theme" : "Switch to dark theme"}
-            title={isDark ? "Switch to white theme" : "Switch to dark theme"}
-          >
-            {isDark ? (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+          <div className="flex items-center gap-2 shrink-0">
+            {currentUser ? (
+              <button
+                type="button"
+                className="btn btn-outline-danger btn-sm rounded-pill px-3 py-1.5 text-xs font-bold"
+                onClick={onLogout}
               >
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2" />
-                <path d="M12 20v2" />
-                <path d="m4.93 4.93 1.41 1.41" />
-                <path d="m17.66 17.66 1.41 1.41" />
-                <path d="M2 12h2" />
-                <path d="M20 12h2" />
-                <path d="m6.34 17.66-1.41 1.41" />
-                <path d="m19.07 4.93-1.41 1.41" />
-              </svg>
+                Sign Out
+              </button>
             ) : (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-              </svg>
+              onJumpToAuth && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm rounded-pill px-3 py-1.5 text-xs font-bold shadow-xs"
+                  onClick={onJumpToAuth}
+                >
+                  Login / Register
+                </button>
+              )
             )}
-          </button>
+
+            <button
+              type="button"
+              className="header-theme-toggle btn btn-outline-secondary d-inline-flex align-items-center justify-center shrink-0"
+              onClick={onToggleTheme}
+              aria-pressed={isDark}
+              aria-label={isDark ? "Switch to light white theme" : "Switch to dark theme"}
+              title={isDark ? "Switch to white theme" : "Switch to dark theme"}
+            >
+              {isDark ? (
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2" />
+                  <path d="M12 20v2" />
+                  <path d="m4.93 4.93 1.41 1.41" />
+                  <path d="m17.66 17.66 1.41 1.41" />
+                  <path d="M2 12h2" />
+                  <path d="M20 12h2" />
+                  <path d="m6.34 17.66-1.41 1.41" />
+                  <path d="m19.07 4.93-1.41 1.41" />
+                </svg>
+              ) : (
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
 
         <div className="header-brand-grid">
@@ -133,11 +166,18 @@ export default function Header({ theme, onToggleTheme }) {
             </div>
 
             <div className="student-profile-wrap relative inline-flex items-center justify-center mt-1">
-              <div className="student-shine-badge relative overflow-hidden inline-flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 text-xs sm:text-sm font-extrabold text-white">
+              <div
+                className="student-shine-badge relative overflow-hidden inline-flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 text-xs sm:text-sm font-extrabold text-white"
+                title={
+                  currentUser && currentUser.location
+                    ? `${formatDoctorName(currentUser)} — ${currentUser.location}`
+                    : undefined
+                }
+              >
                 {!avatarFailed ? (
                   <img
                     src="assets/student-avatar.png"
-                    alt="Cute doctor avatar for Tanisha Chandel"
+                    alt={`Doctor avatar for ${currentUser ? formatDoctorName(currentUser) : "future doctor"}`}
                     className="student-avatar-img rounded-full object-cover shrink-0"
                     decoding="async"
                     onError={() => setAvatarFailed(true)}
@@ -162,7 +202,7 @@ export default function Header({ theme, onToggleTheme }) {
                 )}
 
                 <span className="relative z-10 inline-flex items-center gap-1.5 tracking-wide drop-shadow-xs">
-                  <span>Student: Tanisha Chandel</span>
+                  <span>{badgeLabel}</span>
                 </span>
               </div>
             </div>

@@ -34,6 +34,7 @@ function CircularRing({ exactPercent, roundedPercent, subjectSlug, subjectName }
 }
 
 export default function DashboardSummary({
+  studentName = "Aspirant",
   overall,
   subjects,
   nextIncompleteTopic,
@@ -128,7 +129,7 @@ export default function DashboardSummary({
             </svg>
             <div>
               <h2 className="text-lg font-bold mb-1">
-                Congratulations, Tanisha Chandel! Full Syllabus Completed
+                Congratulations, {studentName}! Full Syllabus Completed
               </h2>
               <p className="mb-0 text-sm">
                 You have completed all {overall.totalTopics} topics across all {overall.totalUnits} units in Physics, Chemistry, and Biology. Keep revising to stay confident for the examination.
@@ -361,7 +362,7 @@ export default function DashboardSummary({
               </div>
             ) : (
               <p className="text-sm font-semibold text-[var(--color-success)] mb-0">
-                Every topic in the syllabus is completed. Great job, Tanisha Chandel!
+                Every topic in the syllabus is completed. Great job, {studentName}!
               </p>
             )}
           </div>
@@ -403,6 +404,7 @@ export default function DashboardSummary({
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <AlarmClockCard
+            studentName={studentName}
             onOpenTestGiven={() => {
               onToggleTestForm(true);
               window.setTimeout(() => {
