@@ -247,7 +247,7 @@ router.get("/overview", async (_req, res) => {
         `SELECT
            COUNT(*) FILTER (WHERE role <> 'admin')::int AS total_students,
            COUNT(*) FILTER (WHERE role <> 'admin' AND is_verified = TRUE)::int AS verified_students,
-           COUNT(*) FILTER (WHERE role <> 'admin' AND is_blocked = TRUE)::int AS blocked_students,
+           COUNT(*) FILTER (WHERE is_blocked = TRUE)::int AS blocked_students,
            COUNT(*) FILTER (WHERE role <> 'admin' AND is_verified = FALSE)::int AS unverified_students
          FROM users`,
       ),
@@ -404,10 +404,16 @@ router.patch("/users/:id/block", async (req, res) => {
 
     const shouldBlock = Boolean(req.body?.blocked);
     if (shouldBlock && existingRes.rows[0].role === "admin") {
-      return res.status(400).json({
-        ok: false,
-        error: "Switch an administrator to User role before blocking their account.",
-      });
+      const activeAdminsRes = await pool.query(
+        `SELECT COUNT(*)::int AS active_admins
+         FROM users WHERE role = 'admin' AND is_blocked = FALSE`,
+      );
+      if (Number(activeAdminsRes.rows[0]?.active_admins || 0) <= 1) {
+        return res.status(400).json({
+          ok: false,
+          error: "At least one active administrator account must remain unblocked.",
+        });
+      }
     }
     const reason = shouldBlock
       ? String(req.body?.reason || "Blocked by NTA Admin due to policy violation.").trim()

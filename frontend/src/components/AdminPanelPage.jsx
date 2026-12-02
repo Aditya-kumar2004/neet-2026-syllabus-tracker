@@ -877,33 +877,50 @@ export default function AdminPanelPage({
                                 <span className="text-[11px] text-[var(--text-muted)] font-semibold">
                                   Current Session
                                 </span>
-                              ) : u.isBlocked ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-success btn-sm rounded-3 text-[11px] font-bold px-3"
-                                  disabled={busyUserId === u.id}
-                                  onClick={() => handleUnblockUser(u)}
-                                >
-                                  {busyUserId === u.id ? "Updating..." : "Unblock User"}
-                                </button>
-                              ) : isAdminRole ? (
-                                <span className="text-[11px] text-[var(--text-muted)] font-semibold">
-                                  Protected Admin
-                                </span>
                               ) : (
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-danger btn-sm rounded-3 text-[11px] font-bold px-3"
-                                  disabled={busyUserId === u.id}
-                                  onClick={() => {
-                                    setBlockModalUser(u);
-                                    setBlockReason(
-                                      "Misuse or violation of platform guidelines.",
-                                    );
-                                  }}
-                                >
-                                  Block User
-                                </button>
+                                <div className="d-inline-flex flex-wrap items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 ${
+                                      u.isBlocked
+                                        ? "btn-outline-secondary opacity-50"
+                                        : "btn-outline-danger"
+                                    }`}
+                                    disabled={busyUserId === u.id || u.isBlocked}
+                                    title={
+                                      u.isBlocked
+                                        ? "Already blocked"
+                                        : "Block this user from signing in"
+                                    }
+                                    onClick={() => {
+                                      setBlockModalUser(u);
+                                      setBlockReason(
+                                        "Misuse or violation of platform guidelines.",
+                                      );
+                                    }}
+                                  >
+                                    {u.isBlocked ? "Blocked" : "Block User"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 ${
+                                      u.isBlocked
+                                        ? "btn-success"
+                                        : "btn-outline-success opacity-50"
+                                    }`}
+                                    disabled={busyUserId === u.id || !u.isBlocked}
+                                    title={
+                                      u.isBlocked
+                                        ? "Restore access for this blocked account"
+                                        : "Account is active (not blocked)"
+                                    }
+                                    onClick={() => handleUnblockUser(u)}
+                                  >
+                                    {busyUserId === u.id && u.isBlocked
+                                      ? "Updating..."
+                                      : "Unblock User"}
+                                  </button>
+                                </div>
                               )}
                             </td>
                           </tr>
