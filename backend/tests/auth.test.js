@@ -7,6 +7,7 @@ const {
   validateOtpCode,
   validateFeedbackInput,
   validateAdminRoleChange,
+  validateAdminDeleteUser,
 } = require("../src/utils/validation");
 const {
   MAX_OTP_ATTEMPTS,
@@ -653,4 +654,48 @@ test("Admin create-user validator handles student/admin roles and validates regi
   });
   assert.equal(mismatchPwdRes.valid, false);
   assert.ok(mismatchPwdRes.errors.confirmPassword);
+});
+
+test("Admin delete-user validator protects current session and last remaining admin", () => {
+  assert.equal(
+    validateAdminDeleteUser({
+      targetUser: { id: 12, role: "student" },
+      actingAdminId: 1,
+      adminCount: 1,
+    }).valid,
+    true,
+  );
+
+  assert.equal(
+    validateAdminDeleteUser({
+      targetUser: { id: 2, role: "admin" },
+      actingAdminId: 1,
+      adminCount: 2,
+    }).valid,
+    true,
+  );
+
+  const missingUser = validateAdminDeleteUser({
+    targetUser: null,
+    actingAdminId: 1,
+    adminCount: 1,
+  });
+  assert.equal(missingUser.valid, false);
+  assert.equal(missingUser.status, 404);
+
+  const selfDelete = validateAdminDeleteUser({
+    targetUser: { id: 1, role: "admin" },
+    actingAdminId: 1,
+    adminCount: 2,
+  });
+  assert.equal(selfDelete.valid, false);
+  assert.equal(selfDelete.status, 400);
+
+  const lastAdminDelete = validateAdminDeleteUser({
+    targetUser: { id: 2, role: "admin" },
+    actingAdminId: 1,
+    adminCount: 1,
+  });
+  assert.equal(lastAdminDelete.valid, false);
+  assert.equal(lastAdminDelete.status, 400);
 });

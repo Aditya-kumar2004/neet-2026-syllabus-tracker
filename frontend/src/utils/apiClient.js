@@ -211,6 +211,11 @@ export const adminApi = {
     const qs = params.toString();
     return apiRequest(`/api/admin/users${qs ? `?${qs}` : ""}`, { token });
   },
+  fetchUserActivity(token, userId) {
+    return apiRequest(`/api/admin/users/${encodeURIComponent(userId)}/activity`, {
+      token,
+    });
+  },
   createUser(token, payload) {
     return apiRequest("/api/admin/users", {
       method: "POST",
@@ -230,6 +235,12 @@ export const adminApi = {
       method: "PATCH",
       token,
       body: { role },
+    });
+  },
+  deleteUser(token, userId) {
+    return apiRequest(`/api/admin/users/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+      token,
     });
   },
   fetchFeedback(token) {

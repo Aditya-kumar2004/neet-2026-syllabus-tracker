@@ -330,6 +330,16 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    await pool
+      .query(
+        `UPDATE users
+         SET last_active_at = NOW(),
+             login_count = COALESCE(login_count, 0) + 1
+         WHERE id = $1`,
+        [user.id],
+      )
+      .catch(() => {});
+
     const token = signAuthToken(user);
     return res.status(200).json({
       ok: true,

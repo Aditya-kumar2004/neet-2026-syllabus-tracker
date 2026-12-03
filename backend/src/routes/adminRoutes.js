@@ -8,6 +8,7 @@ const {
   validateAdminCreateUserInput,
   validateLoginInput,
   validateAdminRoleChange,
+  validateAdminDeleteUser,
 } = require("../utils/validation");
 const {
   signAuthToken,
@@ -19,7 +20,29 @@ const { sendAdminFeedbackReplyEmail } = require("../services/mailer");
 
 const router = express.Router();
 
+function getLatestIsoTimestamp(values = []) {
+  let bestMs = 0;
+  for (const val of values) {
+    if (!val) continue;
+    const ms = new Date(val).getTime();
+    if (Number.isFinite(ms) && ms > bestMs) {
+      bestMs = ms;
+    }
+  }
+  return bestMs > 0 ? new Date(bestMs).toISOString() : "";
+}
+
 function formatAdminPublicUser(row) {
+  const completedTopicsCount = Number(row.completed_topics_count || 0);
+  const revisedTopicsCount = Number(row.revised_topics_count || 0);
+  const hasRealProgress = completedTopicsCount > 0 || revisedTopicsCount > 0;
+  const lastActiveAt = getLatestIsoTimestamp([
+    row.last_active_at,
+    row.last_test_at,
+    row.last_target_at,
+    hasRealProgress ? row.progress_updated_at : null,
+  ]);
+
   return {
     id: row.id,
     firstName: row.first_name,
@@ -34,14 +57,21 @@ function formatAdminPublicUser(row) {
     blockedReason: row.blocked_reason || "",
     blockedAt: row.blocked_at ? new Date(row.blocked_at).toISOString() : "",
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : "",
-    completedTopicsCount: Number(row.completed_topics_count || 0),
-    revisedTopicsCount: Number(row.revised_topics_count || 0),
+    lastActiveAt,
+    loginCount: Number(row.login_count || 0),
+    progressUpdatedAt: row.progress_updated_at
+      ? new Date(row.progress_updated_at).toISOString()
+      : "",
+    completedTopicsCount,
+    revisedTopicsCount,
     testCount: Number(row.test_count || 0),
     avgTestScore:
       row.avg_test_score !== null && row.avg_test_score !== undefined
         ? Math.round(Number(row.avg_test_score))
         : 0,
     activeTargetsCount: Number(row.active_targets_count || 0),
+    completedTargetsCount: Number(row.completed_targets_count || 0),
+    totalTargetsCount: Number(row.total_targets_count || 0),
   };
 }
 
@@ -345,20 +375,34 @@ router.get("/users", async (req, res) => {
          u.blocked_reason,
          u.blocked_at,
          u.created_at,
+         u.last_active_at,
+         COALESCE(u.login_count, 0) AS login_count,
+         up.updated_at AS progress_updated_at,
          jsonb_array_length(COALESCE(up.completed_ids, '[]'::jsonb)) AS completed_topics_count,
          jsonb_array_length(COALESCE(up.revised_ids, '[]'::jsonb)) AS revised_topics_count,
          COALESCE(tr.test_count, 0) AS test_count,
          tr.avg_test_score,
-         COALESCE(st.active_targets_count, 0) AS active_targets_count
+         tr.last_test_at,
+         COALESCE(st.active_targets_count, 0) AS active_targets_count,
+         COALESCE(st.completed_targets_count, 0) AS completed_targets_count,
+         COALESCE(st.total_targets_count, 0) AS total_targets_count,
+         st.last_target_at
        FROM users u
        LEFT JOIN user_progress up ON up.user_id = u.id
        LEFT JOIN (
-         SELECT user_id, COUNT(*)::int AS test_count, AVG(total) AS avg_test_score
+         SELECT user_id,
+                COUNT(*)::int AS test_count,
+                AVG(total) AS avg_test_score,
+                MAX(COALESCE(created_at, recorded_at)) AS last_test_at
          FROM test_records
          GROUP BY user_id
        ) tr ON tr.user_id = u.id
        LEFT JOIN (
-         SELECT user_id, COUNT(*) FILTER (WHERE status = 'active')::int AS active_targets_count
+         SELECT user_id,
+                COUNT(*) FILTER (WHERE status = 'active')::int AS active_targets_count,
+                COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_targets_count,
+                COUNT(*)::int AS total_targets_count,
+                MAX(GREATEST(updated_at, created_at, COALESCE(completed_at, updated_at))) AS last_target_at
          FROM study_targets
          GROUP BY user_id
        ) st ON st.user_id = u.id
@@ -376,6 +420,174 @@ router.get("/users", async (req, res) => {
     return res.status(500).json({
       ok: false,
       error: "Could not load user directory.",
+    });
+  }
+});
+
+// GET /api/admin/users/:id/activity (Detailed user progress, scheduled tasks, test scores, & usage)
+router.get("/users/:id/activity", async (req, res) => {
+  try {
+    const targetId = Number(req.params.id);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      return res.status(400).json({ ok: false, error: "Invalid user ID." });
+    }
+
+    const { todayIst } = getIstDateInfo();
+
+    const userRes = await pool.query(
+      `SELECT
+         u.id,
+         u.first_name,
+         u.last_name,
+         u.email,
+         u.phone,
+         u.location,
+         u.role,
+         u.is_verified,
+         u.is_blocked,
+         u.blocked_reason,
+         u.blocked_at,
+         u.created_at,
+         u.last_active_at,
+         COALESCE(u.login_count, 0) AS login_count,
+         up.completed_ids,
+         up.revised_ids,
+         up.exam_date,
+         up.alarm_setting,
+         up.theme,
+         up.updated_at AS progress_updated_at
+       FROM users u
+       LEFT JOIN user_progress up ON up.user_id = u.id
+       WHERE u.id = $1`,
+      [targetId],
+    );
+
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({ ok: false, error: "User not found." });
+    }
+
+    const uRow = userRes.rows[0];
+    const [testsRes, targetsRes, otpsRes] = await Promise.all([
+      pool.query(
+        `SELECT id, title, physics, chemistry, biology, max_physics, max_chemistry, max_biology,
+                total, max_total, recorded_at, created_at
+         FROM test_records
+         WHERE user_id = $1
+         ORDER BY recorded_at DESC`,
+        [targetId],
+      ),
+      pool.query(
+        `SELECT id, title, topic_ids, resolved_topics, custom_topics_text, target_date,
+                start_time, target_time, email_reminder_enabled, status,
+                morning_sent_on, pre_start_sent_on, completed_at, created_at, updated_at
+         FROM study_targets
+         WHERE user_id = $1
+         ORDER BY target_date DESC, target_time ASC`,
+        [targetId],
+      ),
+      pool.query(
+        `SELECT id, purpose, attempts, max_attempts, expires_at, consumed_at, created_at
+         FROM email_otps
+         WHERE email = $1
+         ORDER BY created_at DESC
+         LIMIT 10`,
+        [uRow.email],
+      ),
+    ]);
+
+    const completedIds = Array.isArray(uRow.completed_ids) ? uRow.completed_ids : [];
+    const revisedIds = Array.isArray(uRow.revised_ids) ? uRow.revised_ids : [];
+    const testRecords = testsRes.rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      physics: Number(r.physics),
+      chemistry: Number(r.chemistry),
+      biology: Number(r.biology),
+      maxPhysics: Number(r.max_physics),
+      maxChemistry: Number(r.max_chemistry),
+      maxBiology: Number(r.max_biology),
+      total: Number(r.total),
+      maxTotal: Number(r.max_total),
+      recordedAt: r.recorded_at ? new Date(r.recorded_at).toISOString() : "",
+      createdAt: r.created_at ? new Date(r.created_at).toISOString() : "",
+    }));
+
+    const studyTargets = targetsRes.rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      topicIds: Array.isArray(r.topic_ids) ? r.topic_ids : [],
+      resolvedTopics: Array.isArray(r.resolved_topics) ? r.resolved_topics : [],
+      customTopicsText: r.custom_topics_text || "",
+      targetDate: r.target_date,
+      startTime: r.start_time || "",
+      targetTime: r.target_time,
+      emailReminderEnabled: Boolean(r.email_reminder_enabled),
+      status: r.status === "completed" ? "completed" : "active",
+      morningSentOn: r.morning_sent_on || "",
+      preStartSentOn: r.pre_start_sent_on || "",
+      completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : "",
+      createdAt: r.created_at ? new Date(r.created_at).toISOString() : "",
+      updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : "",
+    }));
+
+    const avgTestScore =
+      testRecords.length > 0
+        ? Math.round(testRecords.reduce((sum, t) => sum + t.total, 0) / testRecords.length)
+        : 0;
+    const latestTestAt = getLatestIsoTimestamp(
+      testRecords.map((t) => t.createdAt || t.recordedAt),
+    );
+    const latestTargetAt = getLatestIsoTimestamp(
+      studyTargets.flatMap((t) => [t.updatedAt, t.createdAt, t.completedAt]),
+    );
+
+    const formattedUser = formatAdminPublicUser({
+      ...uRow,
+      completed_topics_count: completedIds.length,
+      revised_topics_count: revisedIds.length,
+      test_count: testRecords.length,
+      avg_test_score: avgTestScore,
+      last_test_at: latestTestAt || null,
+      active_targets_count: studyTargets.filter((t) => t.status === "active").length,
+      completed_targets_count: studyTargets.filter((t) => t.status === "completed").length,
+      total_targets_count: studyTargets.length,
+      last_target_at: latestTargetAt || null,
+    });
+
+    return res.status(200).json({
+      ok: true,
+      todayIst,
+      user: formattedUser,
+      progress: {
+        completedIds,
+        revisedIds,
+        examDate: typeof uRow.exam_date === "string" ? uRow.exam_date : "",
+        alarmSetting:
+          uRow.alarm_setting && typeof uRow.alarm_setting === "object"
+            ? uRow.alarm_setting
+            : { alarmTime: "", alarmLabel: "", alarmEnabled: false },
+        theme: uRow.theme === "dark" ? "dark" : "light",
+        updatedAt: uRow.progress_updated_at
+          ? new Date(uRow.progress_updated_at).toISOString()
+          : "",
+      },
+      testRecords,
+      studyTargets,
+      recentOtps: otpsRes.rows.map((o) => ({
+        id: o.id,
+        purpose: o.purpose,
+        attempts: Number(o.attempts || 0),
+        maxAttempts: Number(o.max_attempts || 3),
+        expiresAt: o.expires_at ? new Date(o.expires_at).toISOString() : "",
+        consumedAt: o.consumed_at ? new Date(o.consumed_at).toISOString() : "",
+        createdAt: o.created_at ? new Date(o.created_at).toISOString() : "",
+      })),
+    });
+  } catch (err) {
+    console.error("Admin user activity detail error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not load this user's progress and scheduled tasks.",
     });
   }
 });
@@ -613,6 +825,60 @@ router.patch("/users/:id/role", async (req, res) => {
       ok: false,
       error: "Could not update user role right now.",
     });
+  }
+});
+
+// DELETE /api/admin/users/:id (Permanently deletes user and their cascading progress/targets/records)
+router.delete("/users/:id", async (req, res) => {
+  const targetId = Number(req.params.id);
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    return res.status(400).json({ ok: false, error: "Invalid user ID." });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const [targetRes, adminCountRes] = await Promise.all([
+      client.query(
+        `SELECT id, first_name, last_name, email, role
+         FROM users WHERE id = $1 FOR UPDATE`,
+        [targetId],
+      ),
+      client.query(`SELECT COUNT(*)::int AS admin_count FROM users WHERE role = 'admin'`),
+    ]);
+
+    const targetUser = targetRes.rows[0] || null;
+    const check = validateAdminDeleteUser({
+      targetUser,
+      actingAdminId: req.user.id,
+      adminCount: Number(adminCountRes.rows[0]?.admin_count || 0),
+    });
+
+    if (!check.valid) {
+      await client.query("ROLLBACK");
+      return res.status(check.status).json({ ok: false, error: check.error });
+    }
+
+    await client.query(`DELETE FROM email_otps WHERE email = $1`, [targetUser.email]);
+    await client.query(`DELETE FROM users WHERE id = $1`, [targetId]);
+    await client.query("COMMIT");
+
+    const fullName = `${targetUser.first_name} ${targetUser.last_name}`.trim();
+    return res.status(200).json({
+      ok: true,
+      deletedUserId: targetId,
+      message: `Account for ${fullName} (${targetUser.email}) has been deleted permanently.`,
+    });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Delete user error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not delete user account right now.",
+    });
+  } finally {
+    client.release();
   }
 });
 

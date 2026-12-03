@@ -262,6 +262,30 @@ function validateAdminRoleChange({
   return { valid: true, nextRole };
 }
 
+function validateAdminDeleteUser({ targetUser, actingAdminId, adminCount }) {
+  if (!targetUser) {
+    return { valid: false, status: 404, error: "User not found." };
+  }
+
+  if (targetUser.id === actingAdminId) {
+    return {
+      valid: false,
+      status: 400,
+      error: "You cannot delete your own currently signed-in administrator account.",
+    };
+  }
+
+  if (targetUser.role === "admin" && Number(adminCount || 0) <= 1) {
+    return {
+      valid: false,
+      status: 400,
+      error: "At least one administrator account must remain active.",
+    };
+  }
+
+  return { valid: true };
+}
+
 module.exports = {
   normalizeEmail,
   normalizePhone,
@@ -273,4 +297,5 @@ module.exports = {
   validateOtpCode,
   validateFeedbackInput,
   validateAdminRoleChange,
+  validateAdminDeleteUser,
 };

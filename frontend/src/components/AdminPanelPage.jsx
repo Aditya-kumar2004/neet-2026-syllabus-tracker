@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { adminApi } from "../utils/apiClient";
 import { validateRegisterForm } from "../utils/clientValidation";
+import { getRoundedPercent } from "../utils/progress";
+import {
+  formatRelativeActivityTime,
+  getUserEngagementSummary,
+} from "../utils/adminActivity";
+import AdminUserActivityModal from "./AdminUserActivityModal";
 
 const EMPTY_CREATE_USER_FORM = {
   firstName: "",
@@ -109,7 +116,9 @@ export default function AdminPanelPage({
   const [userFilter, setUserFilter] = useState("all");
   const [busyUserId, setBusyUserId] = useState(null);
 
-  // Modals
+  // Modals & User Action Dropdown
+  const [inspectState, setInspectState] = useState(null);
+  const [openMenuState, setOpenMenuState] = useState(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createForm, setCreateForm] = useState(() => ({ ...EMPTY_CREATE_USER_FORM }));
   const [createErrors, setCreateErrors] = useState({});
@@ -120,6 +129,7 @@ export default function AdminPanelPage({
     "Misuse or violation of platform guidelines.",
   );
   const [roleModalState, setRoleModalState] = useState(null);
+  const [deleteModalUser, setDeleteModalUser] = useState(null);
   const [replyModalItem, setReplyModalItem] = useState(null);
   const [replyText, setReplyText] = useState("");
   const [replySending, setReplySending] = useState(false);
@@ -258,6 +268,81 @@ export default function AdminPanelPage({
     }
   }
 
+  useEffect(() => {
+    if (!openMenuState) {
+      return undefined;
+    }
+    function handleCloseOnEscape(event) {
+      if (event.key === "Escape") {
+        setOpenMenuState(null);
+      }
+    }
+    function handleCloseOnViewportChange() {
+      setOpenMenuState(null);
+    }
+    window.addEventListener("keydown", handleCloseOnEscape);
+    window.addEventListener("resize", handleCloseOnViewportChange);
+    window.addEventListener("scroll", handleCloseOnViewportChange, true);
+    return () => {
+      window.removeEventListener("keydown", handleCloseOnEscape);
+      window.removeEventListener("resize", handleCloseOnViewportChange);
+      window.removeEventListener("scroll", handleCloseOnViewportChange, true);
+    };
+  }, [openMenuState]);
+
+  function handleOpenActionMenu(event, user) {
+    event.stopPropagation();
+    if (openMenuState?.user?.id === user.id) {
+      setOpenMenuState(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const estimatedMenuHeight = 225;
+    const openUp = spaceBelow < estimatedMenuHeight && rect.top > estimatedMenuHeight;
+    const anchorRight = rect.right >= 228;
+
+    setOpenMenuState({
+      user,
+      top: openUp ? undefined : Math.round(rect.bottom + 6),
+      bottom: openUp ? Math.round(window.innerHeight - rect.top + 6) : undefined,
+      right: anchorRight ? Math.max(12, Math.round(window.innerWidth - rect.right)) : undefined,
+      left: anchorRight ? undefined : Math.max(12, Math.round(rect.left)),
+    });
+  }
+
+  function renderUserActionsDropdownTrigger(user) {
+    const isMenuOpen = openMenuState?.user?.id === user.id;
+    return (
+      <button
+        type="button"
+        className={`btn btn-sm rounded-3 text-[11.5px] font-bold d-inline-flex align-items-center gap-1.5 px-3 py-1 ${
+          isMenuOpen ? "btn-primary" : "btn-outline-primary"
+        }`}
+        disabled={busyUserId === user.id}
+        aria-haspopup="menu"
+        aria-expanded={isMenuOpen}
+        onClick={(event) => handleOpenActionMenu(event, user)}
+      >
+        <span>{busyUserId === user.id ? "Updating..." : "Actions"}</span>
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`chevron-icon ${isMenuOpen ? "is-open" : ""}`}
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+    );
+  }
+
   async function handleConfirmRoleChange() {
     if (!roleModalState?.user) {
       return;
@@ -271,6 +356,58 @@ export default function AdminPanelPage({
       await loadAdminDashboard();
     } catch (err) {
       onNotify(err.message || "Failed to update user role.", "error");
+    } finally {
+      setBusyUserId(null);
+    }
+  }
+
+  async function handleInspectUser(user) {
+    if (!user?.id) {
+      return;
+    }
+    setOpenMenuState(null);
+    setInspectState({
+      userId: user.id,
+      userSummary: user,
+      loading: true,
+      error: "",
+      data: null,
+    });
+    try {
+      const res = await adminApi.fetchUserActivity(authToken, user.id);
+      setInspectState({
+        userId: user.id,
+        userSummary: user,
+        loading: false,
+        error: "",
+        data: res,
+      });
+    } catch (err) {
+      setInspectState((prev) =>
+        prev && prev.userId === user.id
+          ? {
+              ...prev,
+              loading: false,
+              error: err.message || "Could not load user activity details.",
+            }
+          : prev,
+      );
+    }
+  }
+
+  async function handleConfirmDeleteUser() {
+    if (!deleteModalUser) {
+      return;
+    }
+    const target = deleteModalUser;
+    setBusyUserId(target.id);
+    try {
+      const res = await adminApi.deleteUser(authToken, target.id);
+      setDeleteModalUser(null);
+      onNotify(res.message || "User account deleted cleanly.", "success");
+      await loadAdminDashboard(userSearch, userFilter);
+    } catch (err) {
+      onNotify(err.message || "Failed to delete user account.", "error");
     } finally {
       setBusyUserId(null);
     }
@@ -827,6 +964,8 @@ export default function AdminPanelPage({
                   users.map((u) => {
                     const isAdminRole = u.role === "admin";
                     const isCurrentSignedInAdmin = u.id === currentUser?.id;
+                    const engagement = getUserEngagementSummary(u);
+                    const topicPercent = getRoundedPercent(u.completedTopicsCount, 610);
                     return (
                       <article
                         key={`mobile-${u.id}`}
@@ -834,16 +973,21 @@ export default function AdminPanelPage({
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <div className="text-sm font-extrabold text-[var(--text-primary)] break-words">
+                            <button
+                              type="button"
+                              onClick={() => handleInspectUser(u)}
+                              className="btn btn-link p-0 text-left text-decoration-none text-sm font-extrabold text-[var(--color-primary)] hover:underline break-words"
+                              title="Click to view syllabus progress, scheduled tasks, and usage"
+                            >
                               {u.fullName}
-                              {isAdminRole && (
-                                <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis ms-1.5 text-[10px]">
-                                  Admin
-                                </span>
-                              )}
-                            </div>
+                            </button>
+                            {isAdminRole && (
+                              <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis ms-1.5 text-[10px]">
+                                Admin
+                              </span>
+                            )}
                             <div className="text-[11px] text-[var(--text-muted)]">
-                              Joined {formatShortDateTime(u.createdAt)}
+                              Joined {formatShortDateTime(u.createdAt)} · Tap name to inspect
                             </div>
                           </div>
 
@@ -875,12 +1019,24 @@ export default function AdminPanelPage({
                           </div>
                         </div>
 
-                        <div className="p-2 rounded-3 bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
-                          <div>{u.completedTopicsCount}/610 topics</div>
+                        <div className="p-2.5 rounded-3 bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] flex flex-col gap-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-bold text-[var(--text-primary)]">
+                              {u.completedTopicsCount}/610 topics ({topicPercent}%) · {u.revisedTopicsCount} rev
+                            </span>
+                            <span className={`badge rounded-pill border text-[10px] ${engagement.pillClass}`}>
+                              {engagement.label}
+                            </span>
+                          </div>
                           <div>
                             {u.testCount} tests (avg {u.avgTestScore}/720) &bull;{" "}
-                            {u.activeTargetsCount} active targets
+                            {u.completedTargetsCount || 0}/{u.totalTargetsCount || 0} tasks done
                           </div>
+                          {u.lastActiveAt && (
+                            <div className="text-[10.5px] text-[var(--text-muted)]">
+                              Last used: {formatRelativeActivityTime(u.lastActiveAt)} ({u.loginCount || 0} logins)
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
@@ -890,74 +1046,16 @@ export default function AdminPanelPage({
                             </span>
                           ) : (
                             <>
-                              {isAdminRole ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-secondary btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1"
-                                  disabled={busyUserId === u.id}
-                                  onClick={() =>
-                                    setRoleModalState({ user: u, nextRole: "student" })
-                                  }
-                                >
-                                  Make User
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-primary btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1"
-                                  disabled={
-                                    busyUserId === u.id || u.isBlocked || !u.isVerified
-                                  }
-                                  onClick={() =>
-                                    setRoleModalState({ user: u, nextRole: "admin" })
-                                  }
-                                >
-                                  Make Admin
-                                </button>
-                              )}
-
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {!u.isVerified && !u.isBlocked && (
-                                  <button
-                                    type="button"
-                                    className="btn contact-submit-green btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1"
-                                    onClick={() => openCreateUserModal(u)}
-                                  >
-                                    Activate Account
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1 ${
-                                    u.isBlocked
-                                      ? "btn-outline-secondary opacity-50"
-                                      : "btn-outline-danger"
-                                  }`}
-                                  disabled={busyUserId === u.id || u.isBlocked}
-                                  onClick={() => {
-                                    setBlockModalUser(u);
-                                    setBlockReason(
-                                      "Misuse or violation of platform guidelines.",
-                                    );
-                                  }}
-                                >
-                                  {u.isBlocked ? "Blocked" : "Block User"}
-                                </button>
-                                <button
-                                  type="button"
-                                  className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1 ${
-                                    u.isBlocked
-                                      ? "btn-success"
-                                      : "btn-outline-success opacity-50"
-                                  }`}
-                                  disabled={busyUserId === u.id || !u.isBlocked}
-                                  onClick={() => handleUnblockUser(u)}
-                                >
-                                  {busyUserId === u.id && u.isBlocked
-                                    ? "Updating..."
-                                    : "Unblock User"}
-                                </button>
-                              </div>
+                              <span
+                                className={`badge rounded-pill border text-[10.5px] ${
+                                  isAdminRole
+                                    ? "bg-primary-subtle text-primary-emphasis border-primary-subtle"
+                                    : "bg-secondary-subtle text-secondary-emphasis border-secondary-subtle"
+                                }`}
+                              >
+                                Role: {isAdminRole ? "Admin" : "User"}
+                              </span>
+                              {renderUserActionsDropdownTrigger(u)}
                             </>
                           )}
                         </div>
@@ -991,19 +1089,28 @@ export default function AdminPanelPage({
                       users.map((u) => {
                         const isAdminRole = u.role === "admin";
                         const isCurrentSignedInAdmin = u.id === currentUser?.id;
+                        const engagement = getUserEngagementSummary(u);
+                        const topicPercent = getRoundedPercent(u.completedTopicsCount, 610);
                         return (
                           <tr key={u.id}>
                             <td>
-                              <div className="font-bold text-[var(--text-primary)]">
-                                {u.fullName}
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleInspectUser(u)}
+                                  className="btn btn-link p-0 text-left text-decoration-none font-bold text-[var(--color-primary)] hover:underline"
+                                  title="Click to inspect syllabus progress, scheduled tasks, and usage"
+                                >
+                                  {u.fullName}
+                                </button>
                                 {isAdminRole && (
-                                  <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis ms-1.5 text-[10px]">
+                                  <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis text-[10px]">
                                     Admin
                                   </span>
                                 )}
                               </div>
                               <div className="text-[11px] text-[var(--text-muted)]">
-                                Joined {formatShortDateTime(u.createdAt)}
+                                Joined {formatShortDateTime(u.createdAt)} · Click name to track
                               </div>
                             </td>
                             <td>
@@ -1042,11 +1149,23 @@ export default function AdminPanelPage({
                               )}
                             </td>
                             <td className="text-[11px] text-[var(--text-secondary)]">
-                              <div>{u.completedTopicsCount}/610 topics</div>
+                              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                                <span className="font-semibold text-[var(--text-primary)]">
+                                  {u.completedTopicsCount}/610 ({topicPercent}%)
+                                </span>
+                                <span className={`badge rounded-pill border text-[10px] ${engagement.pillClass}`}>
+                                  {engagement.label}
+                                </span>
+                              </div>
                               <div>
                                 {u.testCount} tests (avg {u.avgTestScore}/720) &bull;{" "}
-                                {u.activeTargetsCount} active targets
+                                {u.completedTargetsCount || 0}/{u.totalTargetsCount || 0} tasks done
                               </div>
+                              {u.lastActiveAt && (
+                                <div className="text-[10.5px] text-[var(--text-muted)]">
+                                  Last active: {formatRelativeActivityTime(u.lastActiveAt)} ({u.loginCount || 0} logins)
+                                </div>
+                              )}
                             </td>
                             <td>
                               {isCurrentSignedInAdmin ? (
@@ -1054,46 +1173,13 @@ export default function AdminPanelPage({
                                   Admin (You)
                                 </span>
                               ) : isAdminRole ? (
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle text-[10.5px]">
-                                    Admin
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline-secondary btn-sm rounded-3 text-[11px] font-bold px-2.5 py-0.5"
-                                    disabled={busyUserId === u.id}
-                                    onClick={() =>
-                                      setRoleModalState({ user: u, nextRole: "student" })
-                                    }
-                                  >
-                                    Make User
-                                  </button>
-                                </div>
+                                <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle text-[10.5px]">
+                                  Admin
+                                </span>
                               ) : (
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="badge rounded-pill bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle text-[10.5px]">
-                                    User
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline-primary btn-sm rounded-3 text-[11px] font-bold px-2.5 py-0.5"
-                                    disabled={
-                                      busyUserId === u.id || u.isBlocked || !u.isVerified
-                                    }
-                                    title={
-                                      u.isBlocked
-                                        ? "Unblock user first before making Admin"
-                                        : !u.isVerified
-                                          ? "User must verify OTP before becoming Admin"
-                                          : "Promote this user to Administrator"
-                                    }
-                                    onClick={() =>
-                                      setRoleModalState({ user: u, nextRole: "admin" })
-                                    }
-                                  >
-                                    Make Admin
-                                  </button>
-                                </div>
+                                <span className="badge rounded-pill bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle text-[10.5px]">
+                                  User
+                                </span>
                               )}
                             </td>
                             <td className="text-end">
@@ -1102,58 +1188,7 @@ export default function AdminPanelPage({
                                   Current Session
                                 </span>
                               ) : (
-                                <div className="d-inline-flex flex-wrap items-center justify-end gap-1.5">
-                                  {!u.isVerified && !u.isBlocked && (
-                                    <button
-                                      type="button"
-                                      className="btn contact-submit-green btn-sm rounded-3 text-[11px] font-bold px-2.5"
-                                      onClick={() => openCreateUserModal(u)}
-                                    >
-                                      Activate Account
-                                    </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 ${
-                                      u.isBlocked
-                                        ? "btn-outline-secondary opacity-50"
-                                        : "btn-outline-danger"
-                                    }`}
-                                    disabled={busyUserId === u.id || u.isBlocked}
-                                    title={
-                                      u.isBlocked
-                                        ? "Already blocked"
-                                        : "Block this user from signing in"
-                                    }
-                                    onClick={() => {
-                                      setBlockModalUser(u);
-                                      setBlockReason(
-                                        "Misuse or violation of platform guidelines.",
-                                      );
-                                    }}
-                                  >
-                                    {u.isBlocked ? "Blocked" : "Block User"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 ${
-                                      u.isBlocked
-                                        ? "btn-success"
-                                        : "btn-outline-success opacity-50"
-                                    }`}
-                                    disabled={busyUserId === u.id || !u.isBlocked}
-                                    title={
-                                      u.isBlocked
-                                        ? "Restore access for this blocked account"
-                                        : "Account is active (not blocked)"
-                                    }
-                                    onClick={() => handleUnblockUser(u)}
-                                  >
-                                    {busyUserId === u.id && u.isBlocked
-                                      ? "Updating..."
-                                      : "Unblock User"}
-                                  </button>
-                                </div>
+                                renderUserActionsDropdownTrigger(u)
                               )}
                             </td>
                           </tr>
@@ -1863,6 +1898,188 @@ export default function AdminPanelPage({
         </div>
       )}
 
+      {/* Portal-Mounted Row Actions Dropdown Menu (never clipped by responsive tables) */}
+      {openMenuState &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[1090]" onClick={() => setOpenMenuState(null)}>
+            <div
+              role="menu"
+              aria-label={`Actions for ${openMenuState.user.fullName}`}
+              className="fixed w-56 max-w-[calc(100vw-24px)] rounded-4 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-lg p-1.5 flex flex-col gap-0.5"
+              style={{
+                top: openMenuState.top,
+                bottom: openMenuState.bottom,
+                right: openMenuState.right,
+                left: openMenuState.left,
+              }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="px-2.5 py-1.5 border-b border-[var(--border-subtle)] mb-0.5">
+                <div className="text-xs font-extrabold text-[var(--text-primary)] truncate">
+                  {openMenuState.user.fullName}
+                </div>
+                <div className="text-[10.5px] text-[var(--text-muted)] truncate">
+                  {openMenuState.user.email}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="w-full text-left px-2.5 py-2 rounded-3 text-xs font-bold border-0 bg-transparent text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                onClick={() => handleInspectUser(openMenuState.user)}
+              >
+                <span>View Progress &amp; Tasks</span>
+                <span className="text-[10px] opacity-80">Inspect</span>
+              </button>
+
+              {!openMenuState.user.isVerified && !openMenuState.user.isBlocked && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="w-full text-left px-2.5 py-2 rounded-3 text-xs font-bold border-0 bg-transparent text-[var(--color-success)] hover:bg-[var(--color-success-soft)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  onClick={() => {
+                    const target = openMenuState.user;
+                    setOpenMenuState(null);
+                    openCreateUserModal(target);
+                  }}
+                >
+                  <span>Activate Account</span>
+                  <span className="text-[10px] font-semibold opacity-80">Verify Now</span>
+                </button>
+              )}
+
+              {openMenuState.user.role === "admin" ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="w-full text-left px-2.5 py-2 rounded-3 text-xs font-semibold border-0 bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  onClick={() => {
+                    const target = openMenuState.user;
+                    setOpenMenuState(null);
+                    setRoleModalState({ user: target, nextRole: "student" });
+                  }}
+                >
+                  <span>Make User (Student)</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={
+                    openMenuState.user.isBlocked || !openMenuState.user.isVerified
+                  }
+                  className={`w-full text-left px-2.5 py-2 rounded-3 text-xs font-semibold border-0 bg-transparent transition-colors flex items-center justify-between gap-2 ${
+                    openMenuState.user.isBlocked || !openMenuState.user.isVerified
+                      ? "text-[var(--text-muted)] opacity-55 cursor-not-allowed"
+                      : "text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] cursor-pointer"
+                  }`}
+                  onClick={() => {
+                    const target = openMenuState.user;
+                    setOpenMenuState(null);
+                    setRoleModalState({ user: target, nextRole: "admin" });
+                  }}
+                >
+                  <span>Make Admin</span>
+                  {(openMenuState.user.isBlocked || !openMenuState.user.isVerified) && (
+                    <span className="text-[10px]">
+                      {openMenuState.user.isBlocked ? "Blocked" : "Needs Verify"}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {openMenuState.user.isBlocked ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="w-full text-left px-2.5 py-2 rounded-3 text-xs font-bold border-0 bg-transparent text-[var(--color-success)] hover:bg-[var(--color-success-soft)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  onClick={() => {
+                    const target = openMenuState.user;
+                    setOpenMenuState(null);
+                    handleUnblockUser(target);
+                  }}
+                >
+                  <span>Unblock User</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="w-full text-left px-2.5 py-2 rounded-3 text-xs font-semibold border-0 bg-transparent text-[var(--color-warning)] hover:bg-[var(--color-warning-soft)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  onClick={() => {
+                    const target = openMenuState.user;
+                    setOpenMenuState(null);
+                    setBlockModalUser(target);
+                    setBlockReason("Misuse or violation of platform guidelines.");
+                  }}
+                >
+                  <span>Block User</span>
+                </button>
+              )}
+
+              <div className="my-0.5 border-t border-[var(--border-subtle)]" />
+
+              <button
+                type="button"
+                role="menuitem"
+                className="w-full text-left px-2.5 py-2 rounded-3 text-xs font-bold border-0 bg-transparent text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                onClick={() => {
+                  const target = openMenuState.user;
+                  setOpenMenuState(null);
+                  setDeleteModalUser(target);
+                }}
+              >
+                <span>Delete User</span>
+                <span className="text-[10px] opacity-80">Permanent</span>
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* Delete User Confirmation Modal */}
+      {deleteModalUser && (
+        <div
+          className="confirm-modal-overlay fixed inset-0 flex items-center justify-center p-4"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && busyUserId !== deleteModalUser.id) {
+              setDeleteModalUser(null);
+            }
+          }}
+        >
+          <div className="confirm-modal-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-4 p-4 sm:p-5 shadow-lg flex flex-col gap-3">
+            <h3 className="text-lg font-extrabold text-[var(--color-danger)] mb-0">
+              Delete User Account Permanently?
+            </h3>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0 break-words">
+              This will permanently remove <strong>{deleteModalUser.fullName}</strong> (
+              {deleteModalUser.email}) along with their saved syllabus progress, practice test records, and scheduled study targets. This action cannot be undone.
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm rounded-3 font-semibold px-3"
+                disabled={busyUserId === deleteModalUser.id}
+                onClick={() => setDeleteModalUser(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm rounded-3 font-bold px-3.5"
+                disabled={busyUserId === deleteModalUser.id}
+                onClick={handleConfirmDeleteUser}
+              >
+                {busyUserId === deleteModalUser.id ? "Deleting..." : "Confirm Delete User"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Reply to Feedback Modal */}
       {replyModalItem && (
         <div
@@ -1911,6 +2128,19 @@ export default function AdminPanelPage({
           </form>
         </div>
       )}
+      <AdminUserActivityModal
+        key={inspectState?.userId || "closed-inspector"}
+        isOpen={Boolean(inspectState)}
+        loading={Boolean(inspectState?.loading)}
+        error={inspectState?.error || ""}
+        data={inspectState?.data || null}
+        onClose={() => setInspectState(null)}
+        onRetry={() => {
+          if (inspectState?.userSummary) {
+            handleInspectUser(inspectState.userSummary);
+          }
+        }}
+      />
     </div>
   );
 }

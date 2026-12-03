@@ -10,6 +10,14 @@ const {
 const router = express.Router();
 router.use(requireAuth);
 
+async function touchUserActivity(userId) {
+  try {
+    await pool.query(`UPDATE users SET last_active_at = NOW() WHERE id = $1`, [userId]);
+  } catch {
+    // Non-blocking activity timestamp update
+  }
+}
+
 function mapTargetRow(row) {
   return {
     id: row.id,
@@ -53,6 +61,7 @@ router.get("/state", async (req, res) => {
       `INSERT INTO user_progress (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`,
       [userId],
     );
+    await touchUserActivity(userId);
 
     const [progRes, testsRes, targetsRes] = await Promise.all([
       pool.query(
@@ -164,6 +173,7 @@ router.put("/progress", async (req, res) => {
       );
     }
 
+    await touchUserActivity(userId);
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.error("Save progress error:", err);
@@ -233,6 +243,7 @@ router.post("/tests", async (req, res) => {
       ],
     );
 
+    await touchUserActivity(req.user.id);
     return res.status(201).json({
       ok: true,
       record: mapTestRecordRow(insertRes.rows[0]),
@@ -414,6 +425,7 @@ router.post("/targets", async (req, res) => {
       });
     }
 
+    await touchUserActivity(req.user.id);
     return res.status(200).json({
       ok: true,
       target: mapTargetRow(savedRow),
@@ -450,6 +462,7 @@ router.patch("/targets/:id/toggle", async (req, res) => {
       [nextStatus, completedAt, req.params.id, req.user.id],
     );
 
+    await touchUserActivity(req.user.id);
     return res.status(200).json({
       ok: true,
       target: mapTargetRow(updateRes.rows[0]),
