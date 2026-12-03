@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminApi } from "../utils/apiClient";
+import { validateRegisterForm } from "../utils/clientValidation";
+
+const EMPTY_CREATE_USER_FORM = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  location: "",
+  role: "student",
+  password: "",
+  confirmPassword: "",
+};
 
 const ADMIN_TABS = [
   { id: "users", label: "Users & Block Control" },
@@ -98,6 +110,11 @@ export default function AdminPanelPage({
   const [busyUserId, setBusyUserId] = useState(null);
 
   // Modals
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createForm, setCreateForm] = useState(() => ({ ...EMPTY_CREATE_USER_FORM }));
+  const [createErrors, setCreateErrors] = useState({});
+  const [createShowPwd, setCreateShowPwd] = useState(false);
+  const [createBusy, setCreateBusy] = useState(false);
   const [blockModalUser, setBlockModalUser] = useState(null);
   const [blockReason, setBlockReason] = useState(
     "Misuse or violation of platform guidelines.",
@@ -266,6 +283,53 @@ export default function AdminPanelPage({
       await loadAdminDashboard();
     } catch (err) {
       onNotify(err.message || "Could not update feedback status.", "error");
+    }
+  }
+
+  function openCreateUserModal(prefillUser = null) {
+    setCreateForm({
+      firstName: prefillUser?.firstName || "",
+      lastName: prefillUser?.lastName || "",
+      email: prefillUser?.email || "",
+      phone: prefillUser?.phone || "",
+      location: prefillUser?.location || "",
+      role: prefillUser?.role === "admin" ? "admin" : "student",
+      password: "",
+      confirmPassword: "",
+    });
+    setCreateErrors({});
+    setCreateShowPwd(false);
+    setCreateModalOpen(true);
+  }
+
+  async function handleCreateUserSubmit(event) {
+    event.preventDefault();
+    const errs = validateRegisterForm(createForm);
+    setCreateErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      return;
+    }
+
+    setCreateBusy(true);
+    try {
+      const res = await adminApi.createUser(authToken, {
+        ...createForm,
+        email: createForm.email.trim().toLowerCase(),
+      });
+      setCreateModalOpen(false);
+      setCreateForm({ ...EMPTY_CREATE_USER_FORM });
+      setCreateErrors({});
+      onNotify(
+        res.message || "User account created and verified cleanly.",
+        "success",
+      );
+      await loadAdminDashboard(userSearch, userFilter);
+    } catch (err) {
+      const fieldErrs = err.data?.fieldErrors || {};
+      setCreateErrors({ ...fieldErrs, form: err.message });
+      onNotify(err.message || "Could not create user account.", "error");
+    } finally {
+      setCreateBusy(false);
     }
   }
 
@@ -692,31 +756,41 @@ export default function AdminPanelPage({
                     Registered Users Directory (Privacy Protected)
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)] mb-0">
-                    Inspect student names, emails, phone numbers, locations, and learning activity. Passwords are strictly encrypted and never exposed.
+                    Inspect student activity or create &amp; verify accounts directly if a user cannot complete registration. Passwords are encrypted and never exposed.
                   </p>
                 </div>
 
-                <form
-                  className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    loadAdminDashboard(userSearch, userFilter);
-                  }}
-                >
-                  <input
-                    type="search"
-                    className="form-control form-control-sm w-full sm:w-56"
-                    value={userSearch}
-                    onChange={(e) => setUserSearch(e.target.value)}
-                    placeholder="Search name, email, location..."
-                  />
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm rounded-3 text-xs font-bold w-full sm:w-auto"
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+                  <form
+                    className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      loadAdminDashboard(userSearch, userFilter);
+                    }}
                   >
-                    Search
+                    <input
+                      type="search"
+                      className="form-control form-control-sm w-full sm:w-52"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Search name, email, location..."
+                    />
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-sm rounded-3 text-xs font-bold w-full sm:w-auto"
+                    >
+                      Search
+                    </button>
+                  </form>
+
+                  <button
+                    type="button"
+                    className="btn contact-submit-green btn-sm rounded-3 text-xs font-bold whitespace-nowrap w-full sm:w-auto"
+                    onClick={() => openCreateUserModal()}
+                  >
+                    + Create Account
                   </button>
-                </form>
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-1.5">
@@ -843,6 +917,15 @@ export default function AdminPanelPage({
                               )}
 
                               <div className="flex flex-wrap items-center gap-1.5">
+                                {!u.isVerified && !u.isBlocked && (
+                                  <button
+                                    type="button"
+                                    className="btn contact-submit-green btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1"
+                                    onClick={() => openCreateUserModal(u)}
+                                  >
+                                    Activate Account
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1 ${
@@ -1020,6 +1103,15 @@ export default function AdminPanelPage({
                                 </span>
                               ) : (
                                 <div className="d-inline-flex flex-wrap items-center justify-end gap-1.5">
+                                  {!u.isVerified && !u.isBlocked && (
+                                    <button
+                                      type="button"
+                                      className="btn contact-submit-green btn-sm rounded-3 text-[11px] font-bold px-2.5"
+                                      onClick={() => openCreateUserModal(u)}
+                                    >
+                                      Activate Account
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 ${
@@ -1378,6 +1470,287 @@ export default function AdminPanelPage({
           )}
         </div>
       </main>
+
+      {/* Create Verified User / Admin Account Modal */}
+      {createModalOpen && (
+        <div
+          className="confirm-modal-overlay fixed inset-0 flex items-center justify-center p-3 sm:p-4"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !createBusy) {
+              setCreateModalOpen(false);
+            }
+          }}
+        >
+          <form
+            onSubmit={handleCreateUserSubmit}
+            className="confirm-modal-card w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-4 p-4 sm:p-5 shadow-lg flex flex-col gap-3"
+            noValidate
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--color-success)] block mb-0.5">
+                  Direct Account Provisioning
+                </span>
+                <h3 className="text-lg font-extrabold text-[var(--text-primary)] mb-0.5">
+                  Create User Account
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mb-0">
+                  Create a verified student or admin account immediately without requiring email OTP (also activates pending unverified sign-ups).
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm rounded-3 text-xs font-semibold shrink-0"
+                disabled={createBusy}
+                onClick={() => setCreateModalOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+
+            {createErrors.form && (
+              <div className="alert alert-danger py-2 px-3 text-xs font-semibold mb-0">
+                {createErrors.form}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="admin-create-fn" className="form-label text-xs font-bold mb-1">
+                  First Name
+                </label>
+                <input
+                  id="admin-create-fn"
+                  type="text"
+                  className={`form-control form-control-sm ${
+                    createErrors.firstName ? "is-invalid" : ""
+                  }`}
+                  value={createForm.firstName}
+                  onChange={(e) => {
+                    setCreateForm((p) => ({ ...p, firstName: e.target.value }));
+                    setCreateErrors((p) => ({ ...p, firstName: "", form: "" }));
+                  }}
+                  placeholder="First name"
+                  required
+                />
+                {createErrors.firstName && (
+                  <div className="invalid-feedback d-block text-xs">
+                    {createErrors.firstName}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="admin-create-ln" className="form-label text-xs font-bold mb-1">
+                  Last Name
+                </label>
+                <input
+                  id="admin-create-ln"
+                  type="text"
+                  className={`form-control form-control-sm ${
+                    createErrors.lastName ? "is-invalid" : ""
+                  }`}
+                  value={createForm.lastName}
+                  onChange={(e) => {
+                    setCreateForm((p) => ({ ...p, lastName: e.target.value }));
+                    setCreateErrors((p) => ({ ...p, lastName: "", form: "" }));
+                  }}
+                  placeholder="Last name"
+                  required
+                />
+                {createErrors.lastName && (
+                  <div className="invalid-feedback d-block text-xs">
+                    {createErrors.lastName}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="admin-create-email" className="form-label text-xs font-bold mb-1">
+                  Email Address
+                </label>
+                <input
+                  id="admin-create-email"
+                  type="email"
+                  className={`form-control form-control-sm ${
+                    createErrors.email ? "is-invalid" : ""
+                  }`}
+                  value={createForm.email}
+                  onChange={(e) => {
+                    setCreateForm((p) => ({ ...p, email: e.target.value }));
+                    setCreateErrors((p) => ({ ...p, email: "", form: "" }));
+                  }}
+                  placeholder="student@example.com"
+                  required
+                />
+                {createErrors.email && (
+                  <div className="invalid-feedback d-block text-xs">
+                    {createErrors.email}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="admin-create-phone" className="form-label text-xs font-bold mb-1">
+                  Phone Number
+                </label>
+                <input
+                  id="admin-create-phone"
+                  type="tel"
+                  className={`form-control form-control-sm ${
+                    createErrors.phone ? "is-invalid" : ""
+                  }`}
+                  value={createForm.phone}
+                  onChange={(e) => {
+                    setCreateForm((p) => ({ ...p, phone: e.target.value }));
+                    setCreateErrors((p) => ({ ...p, phone: "", form: "" }));
+                  }}
+                  placeholder="10-digit mobile"
+                  required
+                />
+                {createErrors.phone && (
+                  <div className="invalid-feedback d-block text-xs">
+                    {createErrors.phone}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="admin-create-loc" className="form-label text-xs font-bold mb-1">
+                  Location (City, State)
+                </label>
+                <input
+                  id="admin-create-loc"
+                  type="text"
+                  className={`form-control form-control-sm ${
+                    createErrors.location ? "is-invalid" : ""
+                  }`}
+                  value={createForm.location}
+                  onChange={(e) => {
+                    setCreateForm((p) => ({ ...p, location: e.target.value }));
+                    setCreateErrors((p) => ({ ...p, location: "", form: "" }));
+                  }}
+                  placeholder="City, State"
+                  required
+                />
+                {createErrors.location && (
+                  <div className="invalid-feedback d-block text-xs">
+                    {createErrors.location}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="admin-create-role" className="form-label text-xs font-bold mb-1">
+                  Account Role
+                </label>
+                <select
+                  id="admin-create-role"
+                  className="form-select form-select-sm"
+                  value={createForm.role}
+                  onChange={(e) =>
+                    setCreateForm((p) => ({ ...p, role: e.target.value }))
+                  }
+                >
+                  <option value="student">User (Student)</option>
+                  <option value="admin">Administrator</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="admin-create-pwd" className="form-label text-xs font-bold mb-1">
+                  Password
+                </label>
+                <input
+                  id="admin-create-pwd"
+                  type={createShowPwd ? "text" : "password"}
+                  className={`form-control form-control-sm ${
+                    createErrors.password ? "is-invalid" : ""
+                  }`}
+                  value={createForm.password}
+                  onChange={(e) => {
+                    setCreateForm((p) => ({ ...p, password: e.target.value }));
+                    setCreateErrors((p) => ({ ...p, password: "", form: "" }));
+                  }}
+                  placeholder="Min 6 chars + number"
+                  required
+                />
+                {createErrors.password && (
+                  <div className="invalid-feedback d-block text-xs">
+                    {createErrors.password}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="admin-create-cpwd" className="form-label text-xs font-bold mb-1">
+                  Confirm Password
+                </label>
+                <input
+                  id="admin-create-cpwd"
+                  type={createShowPwd ? "text" : "password"}
+                  className={`form-control form-control-sm ${
+                    createErrors.confirmPassword ? "is-invalid" : ""
+                  }`}
+                  value={createForm.confirmPassword}
+                  onChange={(e) => {
+                    setCreateForm((p) => ({
+                      ...p,
+                      confirmPassword: e.target.value,
+                    }));
+                    setCreateErrors((p) => ({
+                      ...p,
+                      confirmPassword: "",
+                      form: "",
+                    }));
+                  }}
+                  placeholder="Confirm password"
+                  required
+                />
+                {createErrors.confirmPassword && (
+                  <div className="invalid-feedback d-block text-xs">
+                    {createErrors.confirmPassword}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <label className="d-inline-flex align-items-center gap-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={createShowPwd}
+                onChange={(e) => setCreateShowPwd(e.target.checked)}
+              />
+              <span>Show passwords</span>
+            </label>
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm rounded-3 font-semibold px-3"
+                disabled={createBusy}
+                onClick={() => setCreateModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn contact-submit-green btn-sm rounded-3 font-bold px-4"
+                disabled={createBusy}
+              >
+                {createBusy ? "Creating Account..." : "Create Verified Account"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Block User Confirmation Modal */}
       {blockModalUser && (

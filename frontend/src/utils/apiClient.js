@@ -211,6 +211,13 @@ export const adminApi = {
     const qs = params.toString();
     return apiRequest(`/api/admin/users${qs ? `?${qs}` : ""}`, { token });
   },
+  createUser(token, payload) {
+    return apiRequest("/api/admin/users", {
+      method: "POST",
+      token,
+      body: payload,
+    });
+  },
   toggleBlockUser(token, userId, { blocked, reason = "" }) {
     return apiRequest(`/api/admin/users/${encodeURIComponent(userId)}/block`, {
       method: "PATCH",

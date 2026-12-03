@@ -5,6 +5,7 @@ const {
   normalizeEmail,
   validateEmailField,
   validatePasswordField,
+  validateAdminCreateUserInput,
   validateLoginInput,
   validateAdminRoleChange,
 } = require("../utils/validation");
@@ -376,6 +377,119 @@ router.get("/users", async (req, res) => {
       ok: false,
       error: "Could not load user directory.",
     });
+  }
+});
+
+// POST /api/admin/users (Admin directly creates or activates a verified user account)
+router.post("/users", async (req, res) => {
+  const check = validateAdminCreateUserInput(req.body || {});
+  if (!check.valid) {
+    return res.status(400).json({
+      ok: false,
+      error: Object.values(check.errors)[0],
+      fieldErrors: check.errors,
+    });
+  }
+
+  const { firstName, lastName, email, phone, location, password, role } = check.cleaned;
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const existingRes = await client.query(
+      `SELECT id, is_verified, is_blocked
+       FROM users
+       WHERE email = $1
+       FOR UPDATE`,
+      [email],
+    );
+
+    if (existingRes.rows.length > 0) {
+      const existing = existingRes.rows[0];
+      if (existing.is_blocked) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          ok: false,
+          error:
+            "A blocked account with this email already exists. Unblock it in the directory instead.",
+        });
+      }
+      if (existing.is_verified) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          ok: false,
+          error: "A verified account with this email address already exists.",
+        });
+      }
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    let userRow;
+
+    if (existingRes.rows.length > 0) {
+      // Activate and finalize any stuck unverified self-registration for this email.
+      const updatedRes = await client.query(
+        `UPDATE users
+         SET first_name = $1,
+             last_name = $2,
+             phone = $3,
+             location = $4,
+             password_hash = $5,
+             role = $6,
+             is_verified = TRUE,
+             updated_at = NOW()
+         WHERE email = $7
+         RETURNING id, first_name, last_name, email, phone, location, role, is_verified, is_blocked, blocked_reason, blocked_at, created_at`,
+        [firstName, lastName, phone, location, passwordHash, role, email],
+      );
+      userRow = updatedRes.rows[0];
+
+      await client.query(
+        `UPDATE email_otps
+         SET consumed_at = NOW()
+         WHERE email = $1 AND purpose = 'register' AND consumed_at IS NULL`,
+        [email],
+      );
+    } else {
+      const insertedRes = await client.query(
+        `INSERT INTO users (first_name, last_name, email, phone, location, password_hash, role, is_verified)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
+         RETURNING id, first_name, last_name, email, phone, location, role, is_verified, is_blocked, blocked_reason, blocked_at, created_at`,
+        [firstName, lastName, email, phone, location, passwordHash, role],
+      );
+      userRow = insertedRes.rows[0];
+    }
+
+    await client.query(
+      `INSERT INTO user_progress (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`,
+      [userRow.id],
+    );
+
+    await client.query("COMMIT");
+
+    return res.status(201).json({
+      ok: true,
+      message: `${
+        userRow.role === "admin" ? "Administrator" : "User"
+      } account created cleanly for ${userRow.first_name} ${userRow.last_name} (${userRow.email}). They can sign in immediately.`,
+      user: formatAdminPublicUser(userRow),
+    });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    if (err && err.code === "23505") {
+      return res.status(409).json({
+        ok: false,
+        error: "An account with this email address already exists.",
+      });
+    }
+    console.error("Admin create user error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not create user account right now.",
+    });
+  } finally {
+    client.release();
   }
 });
 

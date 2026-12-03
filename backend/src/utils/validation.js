@@ -164,6 +164,38 @@ function validateFeedbackInput(body) {
   };
 }
 
+function normalizeRoleValue(requestedRole) {
+  const rawRole = String(requestedRole || "")
+    .trim()
+    .toLowerCase();
+  if (!rawRole || rawRole === "user" || rawRole === "student") {
+    return "student";
+  }
+  if (rawRole === "admin") {
+    return "admin";
+  }
+  return "";
+}
+
+function validateAdminCreateUserInput(body = {}) {
+  const baseCheck = validateRegistrationInput(body);
+  const errors = { ...baseCheck.errors };
+  const role = normalizeRoleValue(body.role);
+
+  if (!role) {
+    errors.role = "Role must be either user (student) or admin.";
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    cleaned: {
+      ...baseCheck.cleaned,
+      role: role || "student",
+    },
+  };
+}
+
 function validateAdminRoleChange({
   targetUser,
   actingAdminId,
@@ -236,6 +268,7 @@ module.exports = {
   validateEmailField,
   validatePasswordField,
   validateRegistrationInput,
+  validateAdminCreateUserInput,
   validateLoginInput,
   validateOtpCode,
   validateFeedbackInput,

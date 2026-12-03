@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const bcrypt = require("bcryptjs");
 const {
   validateRegistrationInput,
+  validateAdminCreateUserInput,
   validateOtpCode,
   validateFeedbackInput,
   validateAdminRoleChange,
@@ -598,4 +599,58 @@ test("Admin role change validator enforces safe user <-> admin transitions", () 
     adminCount: 1,
   });
   assert.equal(unverifiedPromote.valid, false);
+});
+
+test("Admin create-user validator handles student/admin roles and validates registration fields", () => {
+  const defaultRoleRes = validateAdminCreateUserInput({
+    firstName: "Aarav",
+    lastName: "Sharma",
+    email: "  Aarav@Example.com ",
+    phone: "+91 9876543210",
+    location: "Jaipur, Rajasthan",
+    password: "Neet2026",
+    confirmPassword: "Neet2026",
+  });
+  assert.equal(defaultRoleRes.valid, true);
+  assert.equal(defaultRoleRes.cleaned.role, "student");
+  assert.equal(defaultRoleRes.cleaned.email, "aarav@example.com");
+
+  const adminRoleRes = validateAdminCreateUserInput({
+    firstName: "Meera",
+    lastName: "Nair",
+    email: "meera@example.com",
+    phone: "9876543210",
+    location: "Kochi, Kerala",
+    role: "admin",
+    password: "Admin2026",
+    confirmPassword: "Admin2026",
+  });
+  assert.equal(adminRoleRes.valid, true);
+  assert.equal(adminRoleRes.cleaned.role, "admin");
+
+  const invalidRoleRes = validateAdminCreateUserInput({
+    firstName: "Aarav",
+    lastName: "Sharma",
+    email: "aarav@example.com",
+    phone: "9876543210",
+    location: "Jaipur, Rajasthan",
+    role: "superadmin",
+    password: "Neet2026",
+    confirmPassword: "Neet2026",
+  });
+  assert.equal(invalidRoleRes.valid, false);
+  assert.ok(invalidRoleRes.errors.role);
+
+  const mismatchPwdRes = validateAdminCreateUserInput({
+    firstName: "Aarav",
+    lastName: "Sharma",
+    email: "aarav@example.com",
+    phone: "9876543210",
+    location: "Jaipur, Rajasthan",
+    role: "user",
+    password: "Neet2026",
+    confirmPassword: "Different2026",
+  });
+  assert.equal(mismatchPwdRes.valid, false);
+  assert.ok(mismatchPwdRes.errors.confirmPassword);
 });
