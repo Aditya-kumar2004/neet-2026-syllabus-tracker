@@ -361,7 +361,7 @@ export default function AlarmClockCard({
   });
 
   return (
-    <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 d-print-none flex flex-col h-full">
+    <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 d-print-none flex flex-col h-full min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
           <span
@@ -486,8 +486,8 @@ export default function AlarmClockCard({
           </button>
         </form>
 
-        <div className="p-3 rounded-3 border border-[var(--border-subtle)] flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
+        <div className="p-3 rounded-3 border border-[var(--border-subtle)] flex flex-col gap-2 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-[var(--text-primary)]">
               Practice Test Countdown Timer
             </span>

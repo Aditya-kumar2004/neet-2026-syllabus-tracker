@@ -90,9 +90,9 @@ export default function TargetCalendar({
   }
 
   return (
-    <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4">
+    <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div>
+        <div className="min-w-0">
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">
             Study Target Calendar
           </span>
@@ -101,7 +101,7 @@ export default function TargetCalendar({
           </h3>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             className="btn btn-outline-secondary btn-sm rounded-3 px-2.5 py-1 text-xs font-semibold"

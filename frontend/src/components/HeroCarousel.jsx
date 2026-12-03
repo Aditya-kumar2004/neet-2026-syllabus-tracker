@@ -241,7 +241,7 @@ export default function HeroCarousel({ overall, studentName = "Aspirant" }) {
       <div className="tracker-container">
         <div className="carousel-frame relative overflow-hidden rounded-4 border border-[var(--border-subtle)] shadow-sm">
           <div
-            className="carousel-track flex h-[285px] sm:h-[290px] lg:h-[310px] w-full"
+            className="carousel-track flex h-[320px] sm:h-[290px] lg:h-[310px] w-full"
             style={{
               transform: `translate3d(-${trackIndex * 100}%, 0, 0)`,
               transition: transitionEnabled

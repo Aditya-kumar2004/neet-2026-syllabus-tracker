@@ -376,11 +376,11 @@ export default function TargetPlannerPage({
         {/* Main Workspace: Create/Edit Form + Calendar | Saved Targets List + Email Setup */}
         <div className="grid grid-cols-1 xl:grid-cols-[1.02fr_1.35fr] gap-4 items-start">
           {/* Left Column: Form + Calendar */}
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 min-w-0">
             <form
               ref={formCardRef}
               onSubmit={handleFormSubmit}
-              className={`card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3 ${
+              className={`card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3 min-w-0 ${
                 editingTargetId ? "border-primary" : ""
               }`}
             >
@@ -426,7 +426,7 @@ export default function TargetPlannerPage({
               </div>
 
               {/* Date + Quick Buttons + Time */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-3">
                 <div>
                   <label
                     htmlFor="target-date-input"
@@ -478,7 +478,7 @@ export default function TargetPlannerPage({
                   <span className="form-label text-xs font-bold mb-1 d-block">
                     Schedule Study Window (Start &amp; Finish Time)
                   </span>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label
                         htmlFor="target-start-time-input"
@@ -608,9 +608,9 @@ export default function TargetPlannerPage({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
                   <select
-                    className="form-select form-select-sm"
+                    className="form-select form-select-sm w-full max-w-full min-w-0"
                     aria-label="Choose unit to pick topics"
                     value={currentUnitObj.id}
                     onChange={(event) => setPickerUnitId(event.target.value)}
@@ -654,7 +654,7 @@ export default function TargetPlannerPage({
                             checked={isPicked}
                             onChange={() => handleToggleTopicInDraft(topic.id)}
                           />
-                          <span className="flex-1 text-[var(--text-primary)] leading-snug">
+                          <span className="flex-1 min-w-0 break-words text-[var(--text-primary)] leading-snug">
                             {topic.text}
                           </span>
                           {isDoneInSyllabus && (
@@ -675,7 +675,7 @@ export default function TargetPlannerPage({
                         key={tp.id}
                         type="button"
                         onClick={() => handleToggleTopicInDraft(tp.id)}
-                        className="btn btn-sm rounded-pill px-2.5 py-0.5 text-[11px] font-semibold d-inline-flex align-items-center gap-1"
+                        className="btn btn-sm rounded-3 px-2.5 py-1 text-[11px] font-semibold d-inline-flex align-items-center gap-1.5 whitespace-normal text-left max-w-full"
                         style={{
                           backgroundColor: `var(--color-${tp.subject.toLowerCase()}-soft)`,
                           color: `var(--color-${tp.subject.toLowerCase()}-ink)`,
@@ -683,10 +683,10 @@ export default function TargetPlannerPage({
                         }}
                         title="Click to remove this topic from target"
                       >
-                        <span>
+                        <span className="min-w-0 break-words">
                           {tp.subject}: {tp.text}
                         </span>
-                        <span aria-hidden="true">&times;</span>
+                        <span className="shrink-0" aria-hidden="true">&times;</span>
                       </button>
                     ))}
                   </div>
@@ -759,11 +759,11 @@ export default function TargetPlannerPage({
           </div>
 
           {/* Right Column: Active/Completed Targets List + Morning Email Reminder Setup */}
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 min-w-0">
             <div
               id="targets-list"
               ref={targetsListRef}
-              className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3"
+              className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3 min-w-0"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -927,7 +927,7 @@ export default function TargetPlannerPage({
                               )}
                             </div>
 
-                            <h3 className="text-base font-bold text-[var(--text-primary)] mb-0">
+                            <h3 className="text-base font-bold text-[var(--text-primary)] mb-0 break-words">
                               {target.title}
                             </h3>
                           </div>
@@ -1008,7 +1008,7 @@ export default function TargetPlannerPage({
                         )}
 
                         {target.customTopicsText && (
-                          <div className="p-2.5 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs text-[var(--text-secondary)] whitespace-pre-line leading-relaxed">
+                          <div className="p-2.5 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs text-[var(--text-secondary)] whitespace-pre-line break-words leading-relaxed">
                             {target.customTopicsText}
                           </div>
                         )}
@@ -1098,7 +1098,7 @@ export default function TargetPlannerPage({
           }}
         >
           <div
-            className="confirm-modal-card w-full max-w-md rounded-4 p-5 shadow-lg flex flex-col gap-3.5"
+            className="confirm-modal-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-4 p-4 sm:p-5 shadow-lg flex flex-col gap-3.5"
             role="dialog"
             aria-modal="true"
             aria-labelledby="honesty-check-title"

@@ -167,7 +167,7 @@ const UnitCard = memo(function UnitCard({
             </div>
 
             <div className="unit-progress-summary flex flex-col gap-1 min-w-0">
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <span className="unit-percent-text text-sm sm:text-[15px] font-extrabold tabular-nums text-[var(--text-primary)]">
                   {completedPercent}%
                 </span>

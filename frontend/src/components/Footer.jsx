@@ -26,7 +26,7 @@ export default function Footer({
       <div className="section-bg-overlay" aria-hidden="true" />
       <div className="tricolor-accent-ribbon relative z-10" aria-hidden="true" />
 
-      <div className="tracker-container relative z-10 py-6 pb-16 sm:py-8">
+      <div className="tracker-container relative z-10 py-6 pb-16 sm:pb-14 lg:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1.5fr_1fr] gap-5 pb-5 border-b border-[var(--border-subtle)]">
           {/* Brand and student summary using official NTA & emblem logos */}
           <div className="footer-info-block flex flex-col gap-2.5">

@@ -326,21 +326,21 @@ export default function AdminPanelPage({
 
           <div className="auth-portal-card rounded-4">
             <div className="tricolor-accent-ribbon" aria-hidden="true" />
-            <div className="p-5 flex flex-col gap-3.5">
+            <div className="p-4 sm:p-5 flex flex-col gap-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="auth-portal-eyebrow inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill text-[11px] font-extrabold uppercase tracking-wider">
+                <span className="auth-portal-eyebrow inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill text-[11px] font-extrabold uppercase tracking-wider min-w-0">
                   <span
-                    className="w-2 h-2 rounded-full"
+                    className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: "#15803d" }}
                   />
-                  <span>
+                  <span className="truncate">
                     {needsSetup ? "First-Time Admin Setup" : "NTA Admin Console"}
                   </span>
                 </span>
                 <img
                   src="assets/nta-logo.png"
                   alt="NTA Logo"
-                  className="w-7 h-7 rounded-2 bg-white p-0.5 object-contain border border-[var(--border-subtle)]"
+                  className="w-7 h-7 rounded-2 bg-white p-0.5 object-contain border border-[var(--border-subtle)] shrink-0"
                 />
               </div>
 
@@ -365,7 +365,7 @@ export default function AdminPanelPage({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
                       <label htmlFor="admin-setup-fn" className="form-label text-xs font-bold mb-1">
                         First Name
@@ -433,7 +433,7 @@ export default function AdminPanelPage({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
                       <label htmlFor="admin-setup-pwd" className="form-label text-xs font-bold mb-1">
                         Password
@@ -573,17 +573,17 @@ export default function AdminPanelPage({
       <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sticky top-0 z-30">
         <div className="tricolor-accent-ribbon" aria-hidden="true" />
         <div className="tracker-container py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 max-w-full">
             <img
               src="assets/nta-logo.png"
               alt="NTA Logo"
-              className="w-9 h-9 rounded-3 bg-white p-0.5 object-contain border border-[var(--border-subtle)]"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-3 bg-white p-0.5 object-contain border border-[var(--border-subtle)] shrink-0"
             />
-            <div>
-              <div className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] leading-tight">
+            <div className="min-w-0">
+              <div className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] leading-tight truncate">
                 NEET (UG) 2026 &mdash; Admin Control Panel
               </div>
-              <div className="text-[11px] font-semibold text-[var(--color-success)]">
+              <div className="text-[11px] font-semibold text-[var(--color-success)] truncate">
                 Administrator: {currentUser.fullName} ({currentUser.email})
               </div>
             </div>
@@ -685,9 +685,9 @@ export default function AdminPanelPage({
 
           {/* TAB 1: USERS & BLOCK CONTROL */}
           {activeTab === "users" && (
-            <div className="card border rounded-4 shadow-sm p-4 flex flex-col gap-4">
+            <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+                <div className="min-w-0 flex-1">
                   <h2 className="text-base sm:text-lg font-extrabold mb-0.5 text-[var(--text-primary)]">
                     Registered Users Directory (Privacy Protected)
                   </h2>
@@ -697,7 +697,7 @@ export default function AdminPanelPage({
                 </div>
 
                 <form
-                  className="flex flex-wrap items-center gap-2"
+                  className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto"
                   onSubmit={(e) => {
                     e.preventDefault();
                     loadAdminDashboard(userSearch, userFilter);
@@ -705,14 +705,14 @@ export default function AdminPanelPage({
                 >
                   <input
                     type="search"
-                    className="form-control form-control-sm w-56"
+                    className="form-control form-control-sm w-full sm:w-56"
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search name, email, location..."
                   />
                   <button
                     type="submit"
-                    className="btn btn-primary btn-sm rounded-3 text-xs font-bold"
+                    className="btn btn-primary btn-sm rounded-3 text-xs font-bold w-full sm:w-auto"
                   >
                     Search
                   </button>
@@ -743,7 +743,148 @@ export default function AdminPanelPage({
                 ))}
               </div>
 
-              <div className="table-responsive">
+              {/* Mobile / Small Tablet Card List */}
+              <div className="md:hidden flex flex-col gap-3">
+                {users.length === 0 ? (
+                  <div className="text-center py-5 text-xs text-[var(--text-muted)]">
+                    No matching user records found.
+                  </div>
+                ) : (
+                  users.map((u) => {
+                    const isAdminRole = u.role === "admin";
+                    const isCurrentSignedInAdmin = u.id === currentUser?.id;
+                    return (
+                      <article
+                        key={`mobile-${u.id}`}
+                        className="p-3.5 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-2.5"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-extrabold text-[var(--text-primary)] break-words">
+                              {u.fullName}
+                              {isAdminRole && (
+                                <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis ms-1.5 text-[10px]">
+                                  Admin
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)]">
+                              Joined {formatShortDateTime(u.createdAt)}
+                            </div>
+                          </div>
+
+                          {u.isBlocked ? (
+                            <span className="badge rounded-pill bg-danger-subtle text-danger-emphasis border border-danger-subtle text-[10.5px] shrink-0">
+                              Blocked
+                            </span>
+                          ) : u.isVerified ? (
+                            <span className="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle text-[10.5px] shrink-0">
+                              Verified Active
+                            </span>
+                          ) : (
+                            <span className="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle text-[10.5px] shrink-0">
+                              OTP Pending
+                            </span>
+                          )}
+                        </div>
+
+                        {u.isBlocked && u.blockedReason && (
+                          <div className="text-[11px] text-danger font-medium break-words">
+                            Reason: {u.blockedReason}
+                          </div>
+                        )}
+
+                        <div className="text-xs flex flex-col gap-0.5 break-all">
+                          <div className="font-semibold text-[var(--text-primary)]">{u.email}</div>
+                          <div className="text-[var(--text-secondary)]">
+                            {u.phone || "—"} &bull; {u.location || "—"}
+                          </div>
+                        </div>
+
+                        <div className="p-2 rounded-3 bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
+                          <div>{u.completedTopicsCount}/610 topics</div>
+                          <div>
+                            {u.testCount} tests (avg {u.avgTestScore}/720) &bull;{" "}
+                            {u.activeTargetsCount} active targets
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
+                          {isCurrentSignedInAdmin ? (
+                            <span className="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle text-[10.5px]">
+                              Admin (You) &bull; Current Session
+                            </span>
+                          ) : (
+                            <>
+                              {isAdminRole ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-secondary btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1"
+                                  disabled={busyUserId === u.id}
+                                  onClick={() =>
+                                    setRoleModalState({ user: u, nextRole: "student" })
+                                  }
+                                >
+                                  Make User
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-primary btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1"
+                                  disabled={
+                                    busyUserId === u.id || u.isBlocked || !u.isVerified
+                                  }
+                                  onClick={() =>
+                                    setRoleModalState({ user: u, nextRole: "admin" })
+                                  }
+                                >
+                                  Make Admin
+                                </button>
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1 ${
+                                    u.isBlocked
+                                      ? "btn-outline-secondary opacity-50"
+                                      : "btn-outline-danger"
+                                  }`}
+                                  disabled={busyUserId === u.id || u.isBlocked}
+                                  onClick={() => {
+                                    setBlockModalUser(u);
+                                    setBlockReason(
+                                      "Misuse or violation of platform guidelines.",
+                                    );
+                                  }}
+                                >
+                                  {u.isBlocked ? "Blocked" : "Block User"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`btn btn-sm rounded-3 text-[11px] font-bold px-2.5 py-1 ${
+                                    u.isBlocked
+                                      ? "btn-success"
+                                      : "btn-outline-success opacity-50"
+                                  }`}
+                                  disabled={busyUserId === u.id || !u.isBlocked}
+                                  onClick={() => handleUnblockUser(u)}
+                                >
+                                  {busyUserId === u.id && u.isBlocked
+                                    ? "Updating..."
+                                    : "Unblock User"}
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="hidden md:block table-responsive">
                 <table className="table table-sm align-middle mb-0 text-xs">
                   <thead>
                     <tr className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
@@ -935,7 +1076,7 @@ export default function AdminPanelPage({
 
           {/* TAB 2: CONTACT & FEEDBACK INBOX */}
           {activeTab === "feedback" && (
-            <div className="card border rounded-4 shadow-sm p-4 flex flex-col gap-3">
+            <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3">
               <div>
                 <h2 className="text-base sm:text-lg font-extrabold mb-0.5 text-[var(--text-primary)]">
                   Contact &amp; Blocked-User Appeal Inbox
@@ -957,11 +1098,11 @@ export default function AdminPanelPage({
                       className="p-3.5 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <strong className="text-[var(--text-primary)]">
+                        <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
+                          <strong className="text-[var(--text-primary)] break-words">
                             {fb.senderName}
                           </strong>
-                          <span className="text-[var(--text-secondary)]">
+                          <span className="text-[var(--text-secondary)] break-all">
                             ({fb.senderEmail})
                           </span>
                           <span
@@ -981,12 +1122,12 @@ export default function AdminPanelPage({
                         </span>
                       </div>
 
-                      <p className="text-xs sm:text-sm text-[var(--text-primary)] mb-0 whitespace-pre-line">
+                      <p className="text-xs sm:text-sm text-[var(--text-primary)] mb-0 whitespace-pre-line break-words">
                         {fb.message}
                       </p>
 
                       {fb.adminNote && (
-                        <div className="p-2.5 rounded-3 border border-success-subtle bg-success-subtle text-success-emphasis text-xs">
+                        <div className="p-2.5 rounded-3 border border-success-subtle bg-success-subtle text-success-emphasis text-xs break-words">
                           <strong>Sent Reply ({formatShortDateTime(fb.repliedAt)}):</strong>{" "}
                           {fb.adminNote}
                         </div>
@@ -1022,7 +1163,7 @@ export default function AdminPanelPage({
 
           {/* TAB 3: REMINDERS & TARGETS */}
           {activeTab === "reminders" && (
-            <div className="card border rounded-4 shadow-sm p-4 flex flex-col gap-3">
+            <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3">
               <div>
                 <h2 className="text-base sm:text-lg font-extrabold mb-0.5 text-[var(--text-primary)]">
                   Scheduled Study Targets &amp; Email Reminder Monitor
@@ -1032,7 +1173,55 @@ export default function AdminPanelPage({
                 </p>
               </div>
 
-              <div className="table-responsive">
+              {/* Mobile / Small Tablet Card List */}
+              <div className="md:hidden flex flex-col gap-2.5">
+                {reminders.length === 0 ? (
+                  <div className="text-center py-5 text-xs text-[var(--text-muted)]">
+                    No study targets scheduled yet.
+                  </div>
+                ) : (
+                  reminders.map((r) => (
+                    <div
+                      key={`mobile-rem-${r.id}`}
+                      className="p-3 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-1.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-[var(--text-primary)] break-words">
+                            {r.studentName}
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)] break-all">
+                            {r.studentEmail}
+                          </div>
+                        </div>
+                        <span
+                          className={`badge rounded-pill text-[10.5px] shrink-0 ${
+                            r.status === "completed"
+                              ? "bg-success-subtle text-success-emphasis"
+                              : "bg-primary-subtle text-primary-emphasis"
+                          }`}
+                        >
+                          {r.status}
+                        </span>
+                      </div>
+                      <div className="font-semibold text-[var(--text-primary)] break-words">
+                        {r.title}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">
+                        {r.targetDate}{" "}
+                        {r.startTime ? `${r.startTime}–${r.targetTime}` : r.targetTime}
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[var(--text-muted)]">
+                        <span>Morning: {r.morningSentOn || "Pending"}</span>
+                        <span>&bull;</span>
+                        <span>5-Min Alert: {r.preStartSentOn || "Pending"}</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block table-responsive">
                 <table className="table table-sm align-middle mb-0 text-xs">
                   <thead>
                     <tr className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
@@ -1093,7 +1282,7 @@ export default function AdminPanelPage({
 
           {/* TAB 4: SECURITY & OTP LOGS */}
           {activeTab === "security" && (
-            <div className="card border rounded-4 shadow-sm p-4 flex flex-col gap-3">
+            <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3">
               <div>
                 <h2 className="text-base sm:text-lg font-extrabold mb-0.5 text-[var(--text-primary)]">
                   OTP Verification &amp; Lockout Audit Logs
@@ -1103,7 +1292,44 @@ export default function AdminPanelPage({
                 </p>
               </div>
 
-              <div className="table-responsive">
+              {/* Mobile / Small Tablet Card List */}
+              <div className="md:hidden flex flex-col gap-2.5">
+                {securityLogs.length === 0 ? (
+                  <div className="text-center py-5 text-xs text-[var(--text-muted)]">
+                    No OTP activity logged yet.
+                  </div>
+                ) : (
+                  securityLogs.map((log) => {
+                    const badge = getOtpStatusBadge(log);
+                    return (
+                      <div
+                        key={`mobile-sec-${log.id}`}
+                        className="p-3 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-1.5 text-xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <span className="font-semibold text-[var(--text-primary)] break-all min-w-0 flex-1">
+                            {log.email}
+                          </span>
+                          <span className={`badge rounded-pill border text-[10.5px] shrink-0 ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+                          <span>Purpose: {log.purpose}</span>
+                          <span className="tabular-nums">
+                            Attempts: {log.attempts} / {log.maxAttempts}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {formatShortDateTime(log.createdAt)}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="hidden md:block table-responsive">
                 <table className="table table-sm align-middle mb-0 text-xs">
                   <thead>
                     <tr className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
@@ -1164,11 +1390,11 @@ export default function AdminPanelPage({
             }
           }}
         >
-          <div className="confirm-modal-card w-full max-w-md rounded-4 p-5 shadow-lg flex flex-col gap-3">
+          <div className="confirm-modal-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-4 p-4 sm:p-5 shadow-lg flex flex-col gap-3">
             <h3 className="text-lg font-extrabold text-[var(--text-primary)] mb-0">
               Block User Account?
             </h3>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0 break-words">
               Blocking <strong>{blockModalUser.fullName}</strong> ({blockModalUser.email}) will immediately prevent sign-in and prompt them to contact the NTA team via the Contact page. You can unblock them anytime.
             </p>
             <div>
@@ -1184,7 +1410,7 @@ export default function AdminPanelPage({
                 placeholder="Reason for blocking..."
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
                 className="btn btn-outline-secondary btn-sm rounded-3 font-semibold px-3"
@@ -1216,13 +1442,13 @@ export default function AdminPanelPage({
             }
           }}
         >
-          <div className="confirm-modal-card w-full max-w-md rounded-4 p-5 shadow-lg flex flex-col gap-3">
+          <div className="confirm-modal-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-4 p-4 sm:p-5 shadow-lg flex flex-col gap-3">
             <h3 className="text-lg font-extrabold text-[var(--text-primary)] mb-0">
               {roleModalState.nextRole === "admin"
                 ? "Promote User to Admin?"
                 : "Switch Admin to User?"}
             </h3>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0 break-words">
               {roleModalState.nextRole === "admin" ? (
                 <>
                   <strong>{roleModalState.user.fullName}</strong> (
@@ -1237,7 +1463,7 @@ export default function AdminPanelPage({
                 </>
               )}
             </p>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
                 className="btn btn-outline-secondary btn-sm rounded-3 font-semibold px-3"
@@ -1277,12 +1503,12 @@ export default function AdminPanelPage({
         >
           <form
             onSubmit={handleSendFeedbackReply}
-            className="confirm-modal-card w-full max-w-md rounded-4 p-5 shadow-lg flex flex-col gap-3"
+            className="confirm-modal-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-4 p-4 sm:p-5 shadow-lg flex flex-col gap-3"
           >
-            <h3 className="text-lg font-extrabold text-[var(--text-primary)] mb-0">
+            <h3 className="text-lg font-extrabold text-[var(--text-primary)] mb-0 break-words">
               Reply to {replyModalItem.senderName}
             </h3>
-            <p className="text-xs text-[var(--text-secondary)] mb-0">
+            <p className="text-xs text-[var(--text-secondary)] mb-0 break-all">
               To: <strong>{replyModalItem.senderEmail}</strong>
             </p>
             <textarea
@@ -1293,7 +1519,7 @@ export default function AdminPanelPage({
               placeholder="Write your official reply message..."
               required
             />
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
                 className="btn btn-outline-secondary btn-sm rounded-3 font-semibold px-3"

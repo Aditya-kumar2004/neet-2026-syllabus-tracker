@@ -165,9 +165,9 @@ export default function Header({
               </h1>
             </div>
 
-            <div className="student-profile-wrap relative inline-flex items-center justify-center mt-1">
+            <div className="student-profile-wrap relative inline-flex items-center justify-center max-w-full mt-1">
               <div
-                className="student-shine-badge relative overflow-hidden inline-flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 text-xs sm:text-sm font-extrabold text-white"
+                className="student-shine-badge relative overflow-hidden inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl sm:rounded-full py-1.5 pl-1.5 pr-3 sm:pr-4 max-w-full text-xs sm:text-sm font-extrabold text-white"
                 title={
                   currentUser && currentUser.location
                     ? `${formatDoctorName(currentUser)} — ${currentUser.location}`
@@ -201,7 +201,7 @@ export default function Header({
                   </span>
                 )}
 
-                <span className="relative z-10 inline-flex items-center gap-1.5 tracking-wide drop-shadow-xs">
+                <span className="relative z-10 inline-flex items-center gap-1.5 min-w-0 max-w-full break-words text-center tracking-wide drop-shadow-xs">
                   <span>{badgeLabel}</span>
                 </span>
               </div>

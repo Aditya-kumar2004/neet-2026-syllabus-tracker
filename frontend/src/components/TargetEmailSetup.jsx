@@ -40,20 +40,20 @@ export function EmailPreviewModal({
         aria-labelledby="email-preview-title"
       >
         <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border-subtle)]">
-          <div>
+          <div className="min-w-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
               Morning Email Preview
             </span>
             <h3
               id="email-preview-title"
-              className="text-base sm:text-lg font-bold mb-0 text-[var(--text-primary)]"
+              className="text-base sm:text-lg font-bold mb-0 text-[var(--text-primary)] break-words"
             >
               How Your Good Morning Email Will Look
             </h3>
           </div>
           <button
             type="button"
-            className="btn btn-outline-secondary btn-sm rounded-3 font-semibold"
+            className="btn btn-outline-secondary btn-sm rounded-3 font-semibold shrink-0"
             onClick={onClose}
           >
             Close
@@ -61,7 +61,7 @@ export function EmailPreviewModal({
         </div>
 
         {/* Simulated Professional HTML Email */}
-        <div className="email-preview-shell rounded-4 overflow-hidden border border-slate-200 bg-white text-slate-900 shadow-sm">
+        <div className="email-preview-shell rounded-4 overflow-hidden border border-slate-200 bg-white text-slate-900 shadow-sm break-words">
           <div className="tricolor-accent-ribbon" />
           <div className="p-5 text-center bg-slate-50 border-b border-slate-200">
             <img
@@ -320,12 +320,12 @@ export default function TargetEmailSetup({
   }
 
   return (
-    <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3">
+    <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3 min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 mb-0.5">
             <span
-              className="w-2.5 h-2.5 rounded-full"
+              className="w-2.5 h-2.5 rounded-full shrink-0"
               style={{
                 backgroundColor: isConfigured
                   ? "var(--color-success)"
@@ -339,7 +339,7 @@ export default function TargetEmailSetup({
                 : "Morning Study Email Reminder Setup"}
             </span>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] mb-0">
+          <p className="text-xs text-[var(--text-secondary)] mb-0 break-words">
             {hasExpressMailer
               ? `Active for ${formatDoctorName(currentUser)} (${currentUser.email}). Whenever you schedule a target for tomorrow or an upcoming date, an uplifting Good Morning email with every chapter and note is sent automatically at 07:00 AM IST on that morning.`
               : "Receive an uplifting Good Morning email with the National Testing Agency logo, your name, and scheduled study targets every morning on their target date."}
@@ -347,7 +347,7 @@ export default function TargetEmailSetup({
         </div>
 
         <span
-          className={`badge rounded-pill px-2.5 py-1 text-[11px] font-bold ${
+          className={`badge rounded-pill px-2.5 py-1 text-[11px] font-bold shrink-0 ${
             isConfigured
               ? "bg-success-subtle text-success-emphasis border border-success-subtle"
               : "bg-warning-subtle text-warning-emphasis border border-warning-subtle"
@@ -487,7 +487,7 @@ export default function TargetEmailSetup({
       </form>
 
       {showGuide && (
-        <div className="p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-2 text-xs text-[var(--text-secondary)]">
+        <div className="p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-2 text-xs text-[var(--text-secondary)] break-words overflow-x-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="text-[var(--text-primary)]">
               Free Setup Using Google Sheets + Gmail (One-Time Setup)

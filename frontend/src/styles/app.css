@@ -482,10 +482,17 @@
     box-shadow: var(--shadow-sm);
   }
 
+  @media (max-height: 520px) {
+    .sticky-progress-bar {
+      position: static;
+    }
+  }
+
   /* Solid opaque surface guarantees for every card and confirmation modal */
   .card {
     background-color: var(--bg-surface);
     color: var(--text-primary);
+    min-width: 0;
     opacity: 1;
   }
 
@@ -1634,10 +1641,22 @@
     transform: translateY(-1px);
   }
 
-  :root:not([data-theme="dark"]) .landing-navbar:not(.is-scrolled) {
-    background-color: rgba(255, 255, 255, 0.86);
-    border-bottom-color: rgba(15, 23, 42, 0.08);
+  :root:not([data-theme="dark"]) .landing-navbar:not(.is-scrolled) .landing-nav-brand-chip {
+    background-color: rgba(255, 255, 255, 0.8);
     backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-radius: 999px;
+    padding: 0.28rem 0.85rem 0.28rem 0.35rem;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  }
+
+  :root:not([data-theme="dark"]) .landing-navbar:not(.is-scrolled) .landing-nav-pill-bar {
+    background-color: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-radius: 999px;
+    padding: 0.22rem 0.35rem;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
   }
 
   :root:not([data-theme="dark"]) .landing-navbar:not(.is-scrolled) .landing-nav-brand-text {
@@ -1698,19 +1717,26 @@
   }
 
   .lumiere-hero-bg-slide {
-    flex: 0 0 100%;
+    position: absolute;
+    inset: 0;
     width: 100%;
-    min-width: 100%;
     height: 100%;
+    opacity: 0;
+    transition: opacity 780ms ease;
+    pointer-events: none;
   }
 
-  .lumiere-hero-bg-img {
+  .lumiere-hero-bg-slide.is-active {
+    opacity: 1;
+  }
+
+  .lumiere-hero-bg-img,
+  .lumiere-hero-bg-video {
     width: 100%;
     height: 100%;
     display: block;
     object-fit: cover;
-    transform: scale(1.015);
-    filter: brightness(0.9) contrast(1.18) saturate(1.2);
+    filter: brightness(0.94) contrast(1.18) saturate(1.22);
   }
 
   .lumiere-hero-overlay {
@@ -1734,19 +1760,21 @@
   }
 
   :root:not([data-theme="dark"]) .lumiere-hero-overlay {
-    background:
-      linear-gradient(
-        180deg,
-        rgba(255, 255, 255, 0.36) 0%,
-        rgba(255, 255, 255, 0) 14%
-      ),
-      linear-gradient(
-        90deg,
-        rgba(255, 255, 255, 0.84) 0%,
-        rgba(255, 255, 255, 0.68) 34%,
-        rgba(255, 255, 255, 0.22) 56%,
-        rgba(255, 255, 255, 0) 74%
-      );
+    background: linear-gradient(
+      180deg,
+      rgba(9, 19, 34, 0.14) 0%,
+      rgba(9, 19, 34, 0.02) 38%,
+      rgba(9, 19, 34, 0.14) 100%
+    );
+  }
+
+  :root:not([data-theme="dark"]) .lumiere-hero-copy-surface {
+    background-color: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-radius: 1.35rem;
+    padding: 1.35rem 1.45rem;
+    box-shadow: 0 20px 46px rgba(15, 23, 42, 0.14);
   }
 
   .lumiere-hero-title {
@@ -1951,13 +1979,14 @@
 
   .auth-portal-right {
     position: relative;
+    flex: 1;
     overflow-x: hidden;
     overflow-y: auto;
     background-color: #f4f7f6;
     color: var(--text-primary);
   }
 
-  @media (min-width: 992px) {
+  @media (min-width: 1024px) {
     .auth-portal-split {
       height: 100dvh;
       max-height: 100dvh;
@@ -2032,6 +2061,12 @@
     background-color: #f8fafc;
     border-color: #cbd5e1;
     color: #64748b;
+  }
+
+  @media (max-width: 640px) {
+    .auth-input-group .input-group-text {
+      padding-inline: 0.5rem;
+    }
   }
 
   .auth-input-group .form-control {
@@ -2148,9 +2183,9 @@
     color: #6ee7b7;
   }
 
-  [data-theme="dark"] .lumiere-hero-bg-img {
-    transform: scale(1.015);
-    filter: brightness(1.06) contrast(1.07) saturate(1.12);
+  [data-theme="dark"] .lumiere-hero-bg-img,
+  [data-theme="dark"] .lumiere-hero-bg-video {
+    filter: brightness(1.02) contrast(1.06) saturate(1.1);
   }
 
   [data-theme="dark"] .lumiere-hero-overlay {
@@ -2286,9 +2321,9 @@
     :root:not([data-theme="dark"]) .lumiere-hero-overlay {
       background: linear-gradient(
         180deg,
-        rgba(255, 255, 255, 0.86) 0%,
-        rgba(255, 255, 255, 0.72) 56%,
-        rgba(255, 255, 255, 0.22) 100%
+        rgba(9, 19, 34, 0.16) 0%,
+        rgba(9, 19, 34, 0.04) 50%,
+        rgba(9, 19, 34, 0.18) 100%
       );
     }
 
@@ -2557,6 +2592,19 @@
   }
 
   @media (max-width: 640px) {
+    .table-responsive {
+      -webkit-overflow-scrolling: touch;
+    }
+
+    :root:not([data-theme="dark"]) .lumiere-hero-copy-surface {
+      padding: 1rem 1rem 1.1rem;
+      border-radius: 1rem;
+    }
+
+    :root:not([data-theme="dark"]) .landing-navbar:not(.is-scrolled) .landing-nav-brand-chip {
+      padding: 0.22rem 0.6rem 0.22rem 0.28rem;
+    }
+
     .target-calendar-day {
       min-height: 40px;
       font-size: 12px;
@@ -2568,7 +2616,7 @@
     }
 
     .lumiere-hero-title {
-      font-size: 1.78rem;
+      font-size: 1.68rem;
     }
   }
 }

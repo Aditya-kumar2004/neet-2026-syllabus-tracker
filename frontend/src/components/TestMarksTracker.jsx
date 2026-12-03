@@ -197,7 +197,7 @@ export default function TestMarksTracker({
   return (
     <div
       id="test-marks-tracker"
-      className="card border rounded-4 shadow-sm p-3.5 sm:p-4 d-print-none flex flex-col h-full"
+      className="card border rounded-4 shadow-sm p-3.5 sm:p-4 d-print-none flex flex-col h-full min-w-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div className="min-w-0 flex-1">
@@ -495,8 +495,8 @@ export default function TestMarksTracker({
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col gap-3">
-          <div>
+        <div className="flex-1 flex flex-col gap-3 min-w-0">
+          <div className="min-w-0">
             <label
               htmlFor="saved-tests-dropdown"
               className="form-label text-xs font-bold text-[var(--text-primary)] mb-1"
@@ -505,7 +505,7 @@ export default function TestMarksTracker({
             </label>
             <select
               id="saved-tests-dropdown"
-              className="form-select form-select-sm rounded-3"
+              className="form-select form-select-sm rounded-3 w-full max-w-full"
               value={activeSelectedTest ? activeSelectedTest.id : ""}
               onChange={(event) => setSelectedTestId(event.target.value)}
             >
@@ -527,7 +527,7 @@ export default function TestMarksTracker({
           </div>
 
           {activeSelectedTest && (
-            <div className="p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
+            <div className="p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] min-w-0">
               {(() => {
                 const { dateText, timeText } = formatRecordDateTime(
                   activeSelectedTest.recordedAt,
@@ -552,8 +552,8 @@ export default function TestMarksTracker({
                 return (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                      <div>
-                        <h3 className="text-sm sm:text-base font-bold mb-0">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-sm sm:text-base font-bold mb-0 break-words">
                           {activeSelectedTest.title}
                         </h3>
                         <p className="text-xs text-[var(--text-secondary)] mb-0">

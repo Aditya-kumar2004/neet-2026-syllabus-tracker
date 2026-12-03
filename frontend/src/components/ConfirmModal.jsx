@@ -50,7 +50,7 @@ export default function ConfirmModal({
       }}
     >
       <div
-        className="confirm-modal-card w-full max-w-md rounded-4 p-5 shadow-lg"
+        className="confirm-modal-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-4 p-4 sm:p-5 shadow-lg"
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-modal-title"
@@ -81,22 +81,22 @@ export default function ConfirmModal({
               <path d="M12 17h.01" />
             </svg>
           </span>
-          <div>
+          <div className="min-w-0 flex-1">
             <h2
               id="confirm-modal-title"
-              className="text-xl font-bold mb-1 text-[var(--text-primary)]"
+              className="text-lg sm:text-xl font-bold mb-1 text-[var(--text-primary)] break-words"
             >
               {title}
             </h2>
             <p
               id="confirm-modal-message"
-              className="text-sm text-[var(--text-secondary)] mb-0 leading-relaxed"
+              className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0 leading-relaxed break-words"
             >
               {message}
             </p>
           </div>
         </div>
-        <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
           <button
             ref={cancelButtonRef}
             type="button"

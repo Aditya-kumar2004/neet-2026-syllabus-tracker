@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { contactApi } from "../utils/apiClient";
 import { validateEmailValue } from "../utils/clientValidation";
 
@@ -21,38 +21,45 @@ const CELEBRATION_SPARKS = Array.from({ length: 28 }, (_, index) => {
 
 const HERO_BACKGROUND_SLIDES = [
   {
-    id: "hero-bg-institute",
-    src: "assets/hero-bg-institute.jpg",
+    id: "hero-bg-1",
+    videoSrc: "/assets/hero-bg-1.mp4",
+    poster: "/assets/hero-bg-institute.jpg",
     label: "Medical Campus & Future Doctors · Daily Study Discipline",
-    alt: "Modern Indian medical institute atrium with white-coat medical students walking alongside sunlit courtyard",
-    objectPosition: "62% 38%",
+    alt: "Medical institute atrium with white-coat medical students walking",
+    objectPosition: "55% 42%",
   },
   {
-    id: "hero-bg-study",
-    src: "assets/carousel-study-desk.jpg",
+    id: "hero-bg-2",
+    videoSrc: "/assets/hero-bg-2.mp4",
+    poster: "/assets/carousel-study-desk.jpg",
     label: "NEET Preparation Study Desk · Focused One-Topic Mastery",
-    alt: "Sunlit wooden study desk with biology textbook, study notes, and silver stethoscope",
+    alt: "Sunlit medical study desk with textbooks, notes, and stethoscope",
     objectPosition: "55% 48%",
   },
   {
-    id: "hero-bg-operation",
-    src: "assets/carousel-operation.jpg",
+    id: "hero-bg-3",
+    videoSrc: "/assets/hero-bg-3.mp4",
+    poster: "/assets/carousel-operation.jpg",
     label: "Hospital Clinical Excellence · Precision & Calm Dedication",
-    alt: "Surgeons and doctors collaborating calmly inside a bright modern hospital operation theatre",
-    objectPosition: "58% 34%",
+    alt: "Surgeons and doctors collaborating inside a modern hospital surgical suite",
+    objectPosition: "55% 38%",
   },
   {
-    id: "hero-bg-lab",
-    src: "assets/carousel-microscope-lab.jpg",
+    id: "hero-bg-4",
+    videoSrc: "/assets/hero-bg-4.mp4",
+    poster: "/assets/carousel-microscope-lab.jpg",
     label: "Biology & Pathology Science · Clarity Across All 50 Units",
-    alt: "Modern bright medical pathology microscope laboratory workbench",
+    alt: "Modern medical pathology microscope laboratory workbench",
     objectPosition: "55% 45%",
   },
-];
-
-const HERO_BG_LOOP_SLIDES = [
-  ...HERO_BACKGROUND_SLIDES,
-  { ...HERO_BACKGROUND_SLIDES[0], id: "hero-bg-loop-clone" },
+  {
+    id: "hero-bg-5",
+    videoSrc: "/assets/hero-bg-5.mp4",
+    poster: "/assets/carousel-hospital-hall.jpg",
+    label: "Future Physicians · Consistent Daily Focus",
+    alt: "Hospital clinical hall with medical professionals in white coats",
+    objectPosition: "55% 40%",
+  },
 ];
 
 const FEATURED_CARDS = [
@@ -104,8 +111,8 @@ export default function LandingPage({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [bgIndex, setBgIndex] = useState(0);
-  const [bgTransition, setBgTransition] = useState(true);
   const [featuredIndex, setFeaturedIndex] = useState(0);
+  const heroVideoRefs = useRef([]);
 
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -142,38 +149,35 @@ export default function LandingPage({
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setBgTransition(true);
-      setBgIndex((prev) =>
-        prev >= HERO_BACKGROUND_SLIDES.length
-          ? HERO_BACKGROUND_SLIDES.length
-          : prev + 1,
-      );
+      setBgIndex((prev) => (prev + 1) % HERO_BACKGROUND_SLIDES.length);
       setFeaturedIndex((prev) => (prev + 1) % FEATURED_CARDS.length);
-    }, 5200);
+    }, 7000);
     return () => window.clearInterval(timer);
   }, []);
 
-  function handleBgTransitionEnd() {
-    if (bgIndex === HERO_BACKGROUND_SLIDES.length) {
-      setBgTransition(false);
-      setBgIndex(0);
-    }
-  }
+  useEffect(() => {
+    heroVideoRefs.current.forEach((videoEl, idx) => {
+      if (!videoEl) {
+        return;
+      }
+      if (idx === bgIndex) {
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.pause();
+      }
+    });
+  }, [bgIndex]);
 
   function handlePrevSlide() {
     const total = HERO_BACKGROUND_SLIDES.length;
-    setBgTransition(true);
-    setBgIndex((prev) => ((prev % total) - 1 + total) % total);
-    setFeaturedIndex((prev) => (prev - 1 + FEATURED_CARDS.length) % FEATURED_CARDS.length);
+    setBgIndex((prev) => (prev - 1 + total) % total);
+    setFeaturedIndex(
+      (prev) => (prev - 1 + FEATURED_CARDS.length) % FEATURED_CARDS.length,
+    );
   }
 
   function handleNextSlide() {
-    setBgTransition(true);
-    setBgIndex((prev) =>
-      prev >= HERO_BACKGROUND_SLIDES.length
-        ? HERO_BACKGROUND_SLIDES.length
-        : prev + 1,
-    );
+    setBgIndex((prev) => (prev + 1) % HERO_BACKGROUND_SLIDES.length);
     setFeaturedIndex((prev) => (prev + 1) % FEATURED_CARDS.length);
   }
 
@@ -270,18 +274,18 @@ export default function LandingPage({
                 event.preventDefault();
                 scrollToSection("home");
               }}
-              className="d-inline-flex align-items-center gap-2.5 text-decoration-none shrink-0"
+              className="landing-nav-brand-chip d-inline-flex align-items-center gap-2.5 text-decoration-none shrink-0"
             >
               <img
                 src="assets/nta-logo.png"
                 alt="National Testing Agency logo"
-                className="w-9 h-9 rounded-3 bg-white p-0.5 border border-[var(--border-subtle)] object-contain shrink-0"
+                className="w-7 h-7 sm:w-9 sm:h-9 rounded-3 bg-white p-0.5 border border-[var(--border-subtle)] object-contain shrink-0"
               />
-              <div className="flex flex-col leading-tight">
-                <span className="landing-nav-brand-text font-extrabold text-sm sm:text-base tracking-tight">
+              <div className="flex flex-col leading-tight min-w-0">
+                <span className="landing-nav-brand-text font-extrabold text-xs sm:text-base tracking-tight whitespace-nowrap">
                   NEET (UG) 2026
                 </span>
-                <span className="landing-nav-subtext text-[10px] font-bold uppercase tracking-wider">
+                <span className="landing-nav-subtext hidden sm:block text-[10px] font-bold uppercase tracking-wider">
                   Syllabus Roadmap
                 </span>
               </div>
@@ -289,7 +293,7 @@ export default function LandingPage({
 
             {/* Desktop Center Nav Links */}
             <nav
-              className="hidden lg:flex items-center gap-1"
+              className="landing-nav-pill-bar hidden lg:flex items-center gap-1"
               aria-label="Landing navigation"
             >
               {NAV_ITEMS.map((item) => (
@@ -333,7 +337,7 @@ export default function LandingPage({
 
               <button
                 type="button"
-                className="btn landing-nav-ghost-btn btn-sm rounded-pill px-3 py-1.5 text-xs sm:text-sm font-bold"
+                className="hidden sm:inline-flex btn landing-nav-ghost-btn btn-sm rounded-pill px-3 py-1.5 text-xs sm:text-sm font-bold"
                 onClick={() => onNavigate("/login")}
               >
                 Login
@@ -341,7 +345,7 @@ export default function LandingPage({
 
               <button
                 type="button"
-                className="btn landing-nav-cta btn-sm rounded-pill px-3 sm:px-4 py-1.5 text-xs sm:text-sm shadow-xs"
+                className="btn landing-nav-cta btn-sm rounded-pill px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm shadow-xs whitespace-nowrap"
                 onClick={() => onNavigate("/register")}
               >
                 Get Started
@@ -349,7 +353,7 @@ export default function LandingPage({
 
               <button
                 type="button"
-                className="lg:hidden btn btn-outline-secondary btn-sm rounded-3 px-2 py-1"
+                className="lg:hidden btn landing-nav-ghost-btn btn-sm rounded-3 px-2 py-1"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-expanded={mobileMenuOpen}
                 aria-label="Toggle navigation menu"
@@ -363,24 +367,42 @@ export default function LandingPage({
 
           {mobileMenuOpen && (
             <nav
-              className="lg:hidden flex flex-wrap gap-1.5 pt-2.5 mt-2.5 border-t border-[var(--border-subtle)]"
+              className="lg:hidden flex flex-col gap-2 pt-2.5 mt-2.5 border-t border-[var(--border-subtle)]"
               aria-label="Mobile navigation"
             >
-              {NAV_ITEMS.map((item) => (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    scrollToSection(item.id);
-                  }}
-                  className={`landing-nav-link ${
-                    activeNav === item.id ? "is-active" : ""
-                  }`}
+              <div className="flex flex-wrap gap-1.5">
+                {NAV_ITEMS.map((item) => (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      scrollToSection(item.id);
+                    }}
+                    className={`landing-nav-link ${
+                      activeNav === item.id ? "is-active" : ""
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </div>
+              <div className="flex sm:hidden items-center gap-2 pt-1 border-t border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  className="btn btn-outline-primary btn-sm rounded-pill px-3 py-1 text-xs font-bold flex-1"
+                  onClick={() => onNavigate("/login")}
                 >
-                  {item.label}
-                </a>
-              ))}
+                  Student Login
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-success btn-sm rounded-pill px-3 py-1 text-xs font-bold flex-1"
+                  onClick={() => onNavigate("/register")}
+                >
+                  Create Account
+                </button>
+              </div>
             </nav>
           )}
         </div>
@@ -389,33 +411,35 @@ export default function LandingPage({
       {/* Hero Section with Full-Bleed Medical Background Carousel (Bright & Visible in Light & Dark Modes) */}
       <section
         id="home"
-        className="lumiere-hero-section pt-24 pb-10 sm:pt-28 sm:pb-12 lg:pt-28 lg:pb-12"
+        className="lumiere-hero-section pt-20 pb-8 sm:pt-28 sm:pb-12"
       >
-        {/* Layer 1: Full-Bleed Sliding Background Photograph Carousel */}
+        {/* Layer 1: Full-Bleed Looping Video Background Carousel */}
         <div className="lumiere-hero-bg-layer" aria-hidden="true">
-          <div
-            className="flex w-full h-full"
-            style={{
-              transform: `translate3d(-${bgIndex * 100}%, 0, 0)`,
-              transition: bgTransition
-                ? "transform 780ms cubic-bezier(0.25, 0.8, 0.25, 1)"
-                : "none",
-            }}
-            onTransitionEnd={handleBgTransitionEnd}
-          >
-            {HERO_BG_LOOP_SLIDES.map((slide, idx) => (
-              <div key={slide.id} className="lumiere-hero-bg-slide relative">
-                <img
-                  src={slide.src}
-                  alt={slide.alt}
-                  className="lumiere-hero-bg-img"
+          {HERO_BACKGROUND_SLIDES.map((slide, idx) => {
+            const isActive = idx === bgIndex;
+            return (
+              <div
+                key={slide.id}
+                className={`lumiere-hero-bg-slide ${isActive ? "is-active" : ""}`}
+              >
+                <video
+                  ref={(el) => {
+                    heroVideoRefs.current[idx] = el;
+                  }}
+                  src={slide.videoSrc}
+                  poster={slide.poster}
+                  aria-label={slide.alt}
+                  className="lumiere-hero-bg-video"
                   style={{ objectPosition: slide.objectPosition }}
-                  loading={idx === 0 ? "eager" : "lazy"}
-                  decoding="async"
+                  autoPlay={isActive}
+                  muted
+                  loop
+                  playsInline
+                  preload={isActive ? "auto" : "metadata"}
                 />
               </div>
-            ))}
-          </div>
+            );
+          })}
         </div>
 
         {/* Layer 2: Theme-Aware Light-Touch Gradient Readability Scrim */}
@@ -426,59 +450,61 @@ export default function LandingPage({
           <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-7 lg:gap-10 items-center">
             {/* Left Copy & Carousel Controls */}
             <div className="flex flex-col gap-4">
-              <div className="lumiere-hero-pill inline-flex items-center gap-2 self-start px-3 py-1 rounded-pill text-xs font-extrabold">
-                <span
-                  className="lumiere-hero-status-dot w-2 h-2 rounded-full"
-                  aria-hidden="true"
-                />
-                <span>National Testing Agency &middot; Official NEET (UG) 2026 Roadmap</span>
-              </div>
-
-              <h1 className="lumiere-hero-title mb-0">
-                MASTER EVERY TOPIC.
-                <br />
-                <span className="lumiere-hero-accent">BECOME A DOCTOR.</span>
-              </h1>
-
-              <p className="lumiere-hero-subtitle text-sm sm:text-base leading-relaxed max-w-xl mb-0 font-semibold">
-                Sign in to your personal{" "}
-                <strong className="lumiere-hero-strong">Dr. Workspace</strong> to check off all 610 Physics, Chemistry, and Biology topics one by one, monitor 720-mark mock tests, and receive morning email study reminders.
-              </p>
-
-              {/* Feature Pills */}
-              <div className="flex flex-wrap gap-2">
-                {[
-                  "610 Checkboxes Synced",
-                  "720-Mark Test History",
-                  "Scheduled Email Alerts",
-                ].map((label) => (
+              <div className="lumiere-hero-copy-surface flex flex-col gap-3.5">
+                <div className="lumiere-hero-pill inline-flex items-center gap-2 self-start max-w-full px-3 py-1 rounded-3 sm:rounded-pill text-[11.5px] sm:text-xs font-extrabold leading-snug">
                   <span
-                    key={label}
-                    className="lumiere-hero-pill px-3 py-1.5 rounded-3 text-xs font-bold"
+                    className="lumiere-hero-status-dot w-2 h-2 rounded-full shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>National Testing Agency &middot; Official NEET (UG) 2026 Roadmap</span>
+                </div>
+
+                <h1 className="lumiere-hero-title mb-0">
+                  MASTER EVERY TOPIC.
+                  <br />
+                  <span className="lumiere-hero-accent">BECOME A DOCTOR.</span>
+                </h1>
+
+                <p className="lumiere-hero-subtitle text-sm sm:text-base leading-relaxed max-w-xl mb-0 font-semibold">
+                  Sign in to your personal{" "}
+                  <strong className="lumiere-hero-strong">Dr. Workspace</strong> to check off all 610 Physics, Chemistry, and Biology topics one by one, monitor 720-mark mock tests, and receive morning email study reminders.
+                </p>
+
+                {/* Feature Pills */}
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    "610 Checkboxes Synced",
+                    "720-Mark Test History",
+                    "Scheduled Email Alerts",
+                  ].map((label) => (
+                    <span
+                      key={label}
+                      className="lumiere-hero-pill px-3 py-1.5 rounded-3 text-xs font-bold"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Primary & Secondary Actions */}
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
+                  <button
+                    type="button"
+                    className="btn hero-green-cta rounded-3 px-4 sm:px-5 py-2.5 text-sm shadow-sm d-inline-flex align-items-center justify-center gap-2 w-full sm:w-auto"
+                    onClick={() => onNavigate("/register")}
                   >
-                    {label}
-                  </span>
-                ))}
-              </div>
+                    <span>Create Free Account</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </button>
 
-              {/* Primary & Secondary Actions */}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  className="btn hero-green-cta rounded-3 px-5 py-2.5 text-sm shadow-sm d-inline-flex align-items-center gap-2"
-                  onClick={() => onNavigate("/register")}
-                >
-                  <span>Create Free Account</span>
-                  <span aria-hidden="true">&rarr;</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="btn lumiere-hero-pill rounded-3 px-5 py-2.5 text-sm font-bold"
-                  onClick={() => onNavigate("/login")}
-                >
-                  Sign In to Tracker
-                </button>
+                  <button
+                    type="button"
+                    className="btn lumiere-hero-pill rounded-3 px-4 sm:px-5 py-2.5 text-sm font-bold d-inline-flex align-items-center justify-center w-full sm:w-auto"
+                    onClick={() => onNavigate("/login")}
+                  >
+                    Sign In to Tracker
+                  </button>
+                </div>
               </div>
 
               {/* Background Carousel Controls (Reference Style) */}
@@ -509,7 +535,6 @@ export default function LandingPage({
                         key={slide.id}
                         type="button"
                         onClick={() => {
-                          setBgTransition(true);
                           setBgIndex(idx);
                           setFeaturedIndex(idx % FEATURED_CARDS.length);
                         }}
@@ -632,13 +657,13 @@ export default function LandingPage({
                   loading="lazy"
                 />
                 <div
-                  className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 flex items-center justify-between gap-2"
+                  className="absolute inset-x-0 bottom-0 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2"
                   style={{
                     background:
                       "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(4,47,36,0.9) 100%)",
                   }}
                 >
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-300 block">
                       Personalized Header &amp; Profile
                     </span>
@@ -646,13 +671,13 @@ export default function LandingPage({
                       Dr. Identity Study Workspace
                     </span>
                   </div>
-                  <span className="badge rounded-pill bg-emerald-500 text-white px-2.5 py-1 text-[11px] font-bold">
+                  <span className="badge rounded-pill bg-emerald-500 text-white px-2.5 py-1 text-[11px] font-bold shrink-0">
                     Secure &amp; Private
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="rounded-4 overflow-hidden border border-[var(--border-subtle)] shadow-sm h-40 sm:h-44">
                   <img
                     src="assets/carousel-medical-campus.jpg"
@@ -673,37 +698,37 @@ export default function LandingPage({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 <div
-                  className="p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-center"
+                  className="p-2 sm:p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-center min-w-0"
                   style={{ borderBottom: "3px solid #1e8e5a" }}
                 >
                   <div className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)]">
                     50
                   </div>
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)] leading-tight">
                     Syllabus Units
                   </div>
                 </div>
                 <div
-                  className="p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-center"
+                  className="p-2 sm:p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-center min-w-0"
                   style={{ borderBottom: "3px solid #d97706" }}
                 >
                   <div className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)]">
                     610
                   </div>
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)] leading-tight">
                     Topic Checkboxes
                   </div>
                 </div>
                 <div
-                  className="p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-center"
+                  className="p-2 sm:p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-center min-w-0"
                   style={{ borderBottom: "3px solid #c2410c" }}
                 >
                   <div className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)]">
                     720
                   </div>
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)] leading-tight">
                     Max Test Marks
                   </div>
                 </div>
@@ -1044,7 +1069,7 @@ export default function LandingPage({
       {/* Celebration Spark Popup Modal After Feedback Submission */}
       {feedbackCelebration && (
         <div
-          className="feedback-celebration-overlay d-flex align-items-center justify-content-center p-4"
+          className="feedback-celebration-overlay d-flex align-items-center justify-content-center p-3 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="feedback-celebration-title"
@@ -1069,10 +1094,10 @@ export default function LandingPage({
           </div>
 
           <div
-            className="feedback-celebration-card rounded-4 p-5 sm:p-6 text-center flex flex-col items-center gap-3"
+            className="feedback-celebration-card max-h-[90dvh] overflow-y-auto rounded-4 p-4 sm:p-6 text-center flex flex-col items-center gap-3"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="feedback-celebration-badge-ring d-inline-flex align-items-center justify-center">
+            <div className="feedback-celebration-badge-ring d-inline-flex align-items-center justify-center shrink-0">
               <svg
                 width="32"
                 height="32"
@@ -1094,12 +1119,12 @@ export default function LandingPage({
 
             <h3
               id="feedback-celebration-title"
-              className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] mb-0"
+              className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] mb-0 break-words w-full"
             >
               Thank You for Your Feedback, {feedbackCelebration.name}!
             </h3>
 
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed mb-0">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed mb-0 break-words w-full">
               Please check your email (
               <strong className="text-[var(--text-primary)]">
                 {feedbackCelebration.email}
@@ -1108,7 +1133,7 @@ export default function LandingPage({
               <strong className="text-[var(--text-primary)]">24 hours</strong>.
             </p>
 
-            <div className="w-full p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs text-[var(--text-secondary)] italic">
+            <div className="w-full p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs text-[var(--text-secondary)] italic break-words">
               &ldquo;{feedbackCelebration.message}&rdquo;
             </div>
 

@@ -1639,28 +1639,28 @@ export default function App() {
               <div className="grid grid-cols-2 sm:inline-flex gap-2">
                 <button
                   type="button"
-                  className={`page-nav-pill btn btn-sm rounded-pill px-3 py-1.5 font-bold d-inline-flex align-items-center justify-center gap-2 ${
+                  className={`page-nav-pill btn btn-sm rounded-pill px-2 sm:px-3 py-1.5 text-[11.5px] sm:text-xs font-bold leading-tight min-w-0 d-inline-flex align-items-center justify-center gap-1.5 sm:gap-2 ${
                     activePage === "roadmap" ? "btn-primary shadow-xs" : "btn-outline-secondary"
                   }`}
                   onClick={() => handleSelectPage("roadmap")}
                   aria-current={activePage === "roadmap" ? "page" : undefined}
                 >
-                  <span>Syllabus Roadmap</span>
-                  <span className="badge rounded-pill bg-white text-dark border text-[10.5px] tabular-nums">
+                  <span className="truncate">Syllabus Roadmap</span>
+                  <span className="badge rounded-pill bg-white text-dark border text-[10px] sm:text-[10.5px] tabular-nums shrink-0">
                     {stats.overall.completedPercent}%
                   </span>
                 </button>
 
                 <button
                   type="button"
-                  className={`page-nav-pill btn btn-sm rounded-pill px-3 py-1.5 font-bold d-inline-flex align-items-center justify-center gap-2 ${
+                  className={`page-nav-pill btn btn-sm rounded-pill px-2 sm:px-3 py-1.5 text-[11.5px] sm:text-xs font-bold leading-tight min-w-0 d-inline-flex align-items-center justify-center gap-1.5 sm:gap-2 ${
                     activePage === "targets" ? "btn-primary shadow-xs" : "btn-outline-secondary"
                   }`}
                   onClick={() => handleSelectPage("targets")}
                   aria-current={activePage === "targets" ? "page" : undefined}
                 >
-                  <span>Study Target Page</span>
-                  <span className="badge rounded-pill bg-white text-dark border text-[10.5px] tabular-nums">
+                  <span className="truncate">Study Target Page</span>
+                  <span className="badge rounded-pill bg-white text-dark border text-[10px] sm:text-[10.5px] tabular-nums shrink-0">
                     {activeTargetsCount}
                   </span>
                 </button>
@@ -1668,7 +1668,7 @@ export default function App() {
                 {currentUser.role === "admin" && (
                   <button
                     type="button"
-                    className="page-nav-pill btn btn-outline-success btn-sm rounded-pill px-3 py-1.5 font-bold d-inline-flex align-items-center justify-center gap-1.5"
+                    className="page-nav-pill col-span-2 sm:col-auto btn btn-outline-success btn-sm rounded-pill px-3 py-1.5 text-xs font-bold d-inline-flex align-items-center justify-center gap-1.5"
                     onClick={() => navigateTo("/admin")}
                   >
                     <span>Admin Panel</span>
@@ -1796,7 +1796,7 @@ export default function App() {
           }}
         >
           <div
-            className="confirm-modal-card w-full max-w-md rounded-4 p-5 shadow-lg flex flex-col gap-3.5"
+            className="confirm-modal-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-4 p-4 sm:p-5 shadow-lg flex flex-col gap-3.5"
             role="dialog"
             aria-modal="true"
             aria-labelledby="prestart-alert-title"
@@ -1825,7 +1825,7 @@ export default function App() {
                   <polyline points="12 7 12 12 15.5 14" />
                 </svg>
               </span>
-              <div>
+              <div className="min-w-0 flex-1">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--color-warning)] block mb-0.5">
                   5-Minute Target Start Reminder
                 </span>
@@ -1843,8 +1843,8 @@ export default function App() {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-1.5 text-xs">
-              <div className="font-bold text-sm text-[var(--text-primary)]">
+            <div className="p-3.5 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-1.5 text-xs min-w-0">
+              <div className="font-bold text-sm text-[var(--text-primary)] break-words">
                 {preStartAlertTarget.title}
               </div>
               <div className="font-semibold text-[var(--color-success)]">

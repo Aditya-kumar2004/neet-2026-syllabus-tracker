@@ -382,37 +382,59 @@ export default function AuthPortalPage({
   }
 
   return (
-    <div className="auth-portal-split grid grid-cols-1 lg:grid-cols-2">
-      {/* Left 50%: Rich Emerald Brand Panel, Sliding Medical Portrait Carousel & Quote */}
-      <div className="auth-portal-left flex flex-col justify-between p-5 sm:p-6 lg:p-8 min-h-[300px] lg:min-h-0">
-        <div className="flex items-center justify-between gap-3">
+    <div className="auth-portal-split flex flex-col lg:grid lg:grid-cols-2">
+      {/* Left 50%: Rich Emerald Brand Bar on Mobile, Full Inspiration Panel on Desktop */}
+      <div className="auth-portal-left flex flex-col justify-between px-3.5 py-2.5 sm:px-6 sm:py-3.5 lg:p-8 shrink-0">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            className="btn btn-link p-0 text-decoration-none d-inline-flex align-items-center gap-2.5 text-white text-left"
+            className="btn btn-link p-0 text-decoration-none d-inline-flex align-items-center gap-2 text-white text-left min-w-0"
             onClick={() => onNavigate("/")}
           >
             <img
               src="assets/nta-logo.png"
               alt="National Testing Agency logo"
-              className="w-8 h-8 rounded-3 bg-white p-0.5 object-contain shrink-0"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-3 bg-white p-0.5 object-contain shrink-0"
             />
-            <span className="font-bold text-base sm:text-lg tracking-tight text-white">
+            <span className="font-bold text-sm sm:text-base lg:text-lg tracking-tight text-white truncate">
               NEET 2026 Roadmap
             </span>
           </button>
 
-          <button
-            type="button"
-            className="btn btn-sm rounded-pill px-3 py-1.5 text-xs font-semibold border border-white/25 text-white bg-white/10"
-            onClick={() => onNavigate("/")}
-          >
-            &larr; Home
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              className="lg:hidden header-theme-toggle btn d-inline-flex align-items-center justify-center border border-white/25 text-white bg-white/10"
+              onClick={onToggleTheme}
+              aria-pressed={isDark}
+              aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+              title={isDark ? "Switch to white theme" : "Switch to dark theme"}
+            >
+              {isDark ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 5.66-1.41 1.41m12.73-12.73-1.41 1.41" />
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                </svg>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-sm rounded-pill px-3 py-1.5 text-xs font-semibold border border-white/25 text-white bg-white/10"
+              onClick={() => onNavigate("/")}
+            >
+              &larr; Home
+            </button>
+          </div>
         </div>
 
-        {/* Center Sliding Carousel Frame */}
-        <div className="my-3 lg:my-4">
-          <div className="relative mx-auto max-w-[430px] rounded-4 overflow-hidden border border-white/20 shadow-lg bg-black/25 h-[200px] sm:h-[240px] lg:h-[clamp(200px,38dvh,310px)]">
+        {/* Center Sliding Carousel Frame (Desktop split view) */}
+        <div className="hidden lg:block my-3 lg:my-4">
+          <div className="relative mx-auto max-w-[430px] rounded-4 overflow-hidden border border-white/20 shadow-lg bg-black/25 h-[160px] sm:h-[220px] lg:h-[clamp(200px,38dvh,310px)]">
             <div
               className="flex w-full h-full"
               style={{
@@ -481,8 +503,8 @@ export default function AuthPortalPage({
           </div>
         </div>
 
-        {/* Bottom Editorial Quote (BookVault Reference Style) */}
-        <div className="max-w-md">
+        {/* Bottom Editorial Quote (Desktop split view) */}
+        <div className="hidden lg:block max-w-md">
           <blockquote className="auth-portal-quote text-base sm:text-lg lg:text-xl text-white/95 leading-snug mb-2">
             &ldquo;{activeSlide.quote}&rdquo;
           </blockquote>
@@ -493,7 +515,7 @@ export default function AuthPortalPage({
       </div>
 
       {/* Right 50%: Elevated Professional Form Card Over Subtle Medical Canvas */}
-      <div className="auth-portal-right relative flex flex-col p-4 sm:p-6 lg:px-8 lg:py-4">
+      <div className="auth-portal-right relative flex flex-col p-2.5 sm:p-5 lg:px-8 lg:py-4">
         <img
           src={
             isDark
@@ -528,51 +550,20 @@ export default function AuthPortalPage({
           </button>
         </div>
 
-        <div className="relative z-10 w-full max-w-[490px] mx-auto my-auto">
-          <div className="flex items-center justify-between gap-2 mb-2.5 lg:hidden">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 text-xs font-bold"
-              onClick={() => onNavigate("/")}
-            >
-              &larr; Home
-            </button>
-            <div className="ms-auto flex items-center gap-2">
-              <button
-                type="button"
-                className="header-theme-toggle btn btn-outline-secondary d-inline-flex align-items-center justify-center bg-[var(--bg-surface)]"
-                onClick={onToggleTheme}
-                aria-pressed={isDark}
-                aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-                title={isDark ? "Switch to white theme" : "Switch to dark theme"}
-              >
-                {isDark ? (
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 5.66-1.41 1.41m12.73-12.73-1.41 1.41" />
-                  </svg>
-                ) : (
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
-
+        <div className="relative z-10 w-full max-w-[490px] mx-auto my-1 sm:my-auto">
           <div className="auth-portal-card rounded-4">
             <div className="tricolor-accent-ribbon" aria-hidden="true" />
 
-            <div className="p-4 sm:p-5 flex flex-col gap-3">
+            <div className="p-3 sm:p-5 flex flex-col gap-2.5 sm:gap-3">
               {/* Top Card Badge */}
               <div className="flex items-center justify-between gap-2">
-                <span className="auth-portal-eyebrow inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill text-[11px] font-extrabold uppercase tracking-wider">
+                <span className="auth-portal-eyebrow inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill text-[11px] font-extrabold uppercase tracking-wider min-w-0 max-w-full">
                   <span
-                    className="w-2 h-2 rounded-full"
+                    className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: "#10b981" }}
                     aria-hidden="true"
                   />
-                  <span>
+                  <span className="truncate">
                     {mode === "login"
                       ? "Student Sign In"
                       : mode === "register"
@@ -592,7 +583,7 @@ export default function AuthPortalPage({
                 <img
                   src="assets/favicon.png"
                   alt="NEET emblem"
-                  className="w-6 h-6 rounded-full bg-white p-0.5 border border-[var(--border-subtle)]"
+                  className="w-6 h-6 rounded-full bg-white p-0.5 border border-[var(--border-subtle)] shrink-0"
                 />
               </div>
 
@@ -791,10 +782,10 @@ export default function AuthPortalPage({
               {/* DEDICATED REGISTER + OTP VIEW */}
               {mode === "register" && registerStep === "form" && (
                 <div>
-                  <h1 className="text-xl font-extrabold tracking-tight mb-0.5 text-[var(--text-primary)]">
+                  <h1 className="text-lg sm:text-xl font-extrabold tracking-tight mb-0.5 text-[var(--text-primary)]">
                     Create account
                   </h1>
-                  <p className="text-xs text-[var(--text-secondary)] mb-2.5">
+                  <p className="text-xs text-[var(--text-secondary)] mb-2">
                     Join NEET (UG) 2026 Roadmap and save every topic under your name.
                   </p>
 
@@ -811,9 +802,9 @@ export default function AuthPortalPage({
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        <label htmlFor="reg-first-name" className="form-label text-xs font-bold mb-0.5">
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+                      <div className="min-w-0">
+                        <label htmlFor="reg-first-name" className="form-label text-[11px] sm:text-xs font-bold mb-0.5">
                           First Name
                         </label>
                         <div className="input-group auth-input-group">
@@ -826,7 +817,7 @@ export default function AuthPortalPage({
                           <input
                             id="reg-first-name"
                             type="text"
-                            className={`form-control py-1.5 text-sm ${
+                            className={`form-control py-1.5 text-sm min-w-0 ${
                               registerErrors.firstName ? "is-invalid" : ""
                             }`}
                             value={registerValues.firstName}
@@ -852,8 +843,8 @@ export default function AuthPortalPage({
                         )}
                       </div>
 
-                      <div>
-                        <label htmlFor="reg-last-name" className="form-label text-xs font-bold mb-0.5">
+                      <div className="min-w-0">
+                        <label htmlFor="reg-last-name" className="form-label text-[11px] sm:text-xs font-bold mb-0.5">
                           Last Name
                         </label>
                         <div className="input-group auth-input-group">
@@ -866,7 +857,7 @@ export default function AuthPortalPage({
                           <input
                             id="reg-last-name"
                             type="text"
-                            className={`form-control py-1.5 text-sm ${
+                            className={`form-control py-1.5 text-sm min-w-0 ${
                               registerErrors.lastName ? "is-invalid" : ""
                             }`}
                             value={registerValues.lastName}
@@ -893,49 +884,49 @@ export default function AuthPortalPage({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        <label htmlFor="reg-email" className="form-label text-xs font-bold mb-0.5">
-                          Email Address
-                        </label>
-                        <div className="input-group auth-input-group">
-                          <span className="input-group-text" aria-hidden="true">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <rect width="20" height="16" x="2" y="4" rx="2" />
-                              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                            </svg>
-                          </span>
-                          <input
-                            id="reg-email"
-                            type="email"
-                            className={`form-control py-1.5 text-sm ${
-                              registerErrors.email ? "is-invalid" : ""
-                            }`}
-                            value={registerValues.email}
-                            onChange={(event) => {
-                              setRegisterValues((prev) => ({
-                                ...prev,
-                                email: event.target.value,
-                              }));
-                              setRegisterErrors((prev) => ({
-                                ...prev,
-                                email: "",
-                                form: "",
-                              }));
-                            }}
-                            placeholder="you@example.com"
-                            required
-                          />
-                        </div>
-                        {registerErrors.email && (
-                          <div className="invalid-feedback d-block text-xs">
-                            {registerErrors.email}
-                          </div>
-                        )}
+                    <div>
+                      <label htmlFor="reg-email" className="form-label text-[11px] sm:text-xs font-bold mb-0.5">
+                        Email Address
+                      </label>
+                      <div className="input-group auth-input-group">
+                        <span className="input-group-text" aria-hidden="true">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <rect width="20" height="16" x="2" y="4" rx="2" />
+                            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                          </svg>
+                        </span>
+                        <input
+                          id="reg-email"
+                          type="email"
+                          className={`form-control py-1.5 text-sm ${
+                            registerErrors.email ? "is-invalid" : ""
+                          }`}
+                          value={registerValues.email}
+                          onChange={(event) => {
+                            setRegisterValues((prev) => ({
+                              ...prev,
+                              email: event.target.value,
+                            }));
+                            setRegisterErrors((prev) => ({
+                              ...prev,
+                              email: "",
+                              form: "",
+                            }));
+                          }}
+                          placeholder="you@example.com"
+                          required
+                        />
                       </div>
+                      {registerErrors.email && (
+                        <div className="invalid-feedback d-block text-xs">
+                          {registerErrors.email}
+                        </div>
+                      )}
+                    </div>
 
-                      <div>
-                        <label htmlFor="reg-phone" className="form-label text-xs font-bold mb-0.5">
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+                      <div className="min-w-0">
+                        <label htmlFor="reg-phone" className="form-label text-[11px] sm:text-xs font-bold mb-0.5">
                           Phone Number
                         </label>
                         <div className="input-group auth-input-group">
@@ -947,7 +938,7 @@ export default function AuthPortalPage({
                           <input
                             id="reg-phone"
                             type="tel"
-                            className={`form-control py-1.5 text-sm ${
+                            className={`form-control py-1.5 text-sm min-w-0 ${
                               registerErrors.phone ? "is-invalid" : ""
                             }`}
                             value={registerValues.phone}
@@ -972,51 +963,51 @@ export default function AuthPortalPage({
                           </div>
                         )}
                       </div>
-                    </div>
 
-                    <div>
-                      <label htmlFor="reg-location" className="form-label text-xs font-bold mb-0.5">
-                        Location (City, State)
-                      </label>
-                      <div className="input-group auth-input-group">
-                        <span className="input-group-text" aria-hidden="true">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                            <circle cx="12" cy="10" r="3" />
-                          </svg>
-                        </span>
-                        <input
-                          id="reg-location"
-                          type="text"
-                          className={`form-control py-1.5 text-sm ${
-                            registerErrors.location ? "is-invalid" : ""
-                          }`}
-                          value={registerValues.location}
-                          onChange={(event) => {
-                            setRegisterValues((prev) => ({
-                              ...prev,
-                              location: event.target.value,
-                            }));
-                            setRegisterErrors((prev) => ({
-                              ...prev,
-                              location: "",
-                              form: "",
-                            }));
-                          }}
-                          placeholder="Enter city and state"
-                          required
-                        />
-                      </div>
-                      {registerErrors.location && (
-                        <div className="invalid-feedback d-block text-xs">
-                          {registerErrors.location}
+                      <div className="min-w-0">
+                        <label htmlFor="reg-location" className="form-label text-[11px] sm:text-xs font-bold mb-0.5 truncate block">
+                          Location (City, State)
+                        </label>
+                        <div className="input-group auth-input-group">
+                          <span className="input-group-text" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                              <circle cx="12" cy="10" r="3" />
+                            </svg>
+                          </span>
+                          <input
+                            id="reg-location"
+                            type="text"
+                            className={`form-control py-1.5 text-sm min-w-0 ${
+                              registerErrors.location ? "is-invalid" : ""
+                            }`}
+                            value={registerValues.location}
+                            onChange={(event) => {
+                              setRegisterValues((prev) => ({
+                                ...prev,
+                                location: event.target.value,
+                              }));
+                              setRegisterErrors((prev) => ({
+                                ...prev,
+                                location: "",
+                                form: "",
+                              }));
+                            }}
+                            placeholder="City, State"
+                            required
+                          />
                         </div>
-                      )}
+                        {registerErrors.location && (
+                          <div className="invalid-feedback d-block text-xs">
+                            {registerErrors.location}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        <label htmlFor="reg-password" className="form-label text-xs font-bold mb-0.5">
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+                      <div className="min-w-0">
+                        <label htmlFor="reg-password" className="form-label text-[11px] sm:text-xs font-bold mb-0.5">
                           Password
                         </label>
                         <div className="input-group auth-input-group">
@@ -1029,7 +1020,7 @@ export default function AuthPortalPage({
                           <input
                             id="reg-password"
                             type={showPassword ? "text" : "password"}
-                            className={`form-control py-1.5 text-sm ${
+                            className={`form-control py-1.5 text-sm min-w-0 ${
                               registerErrors.password ? "is-invalid" : ""
                             }`}
                             value={registerValues.password}
@@ -1055,10 +1046,10 @@ export default function AuthPortalPage({
                         )}
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <label
                           htmlFor="reg-confirm-password"
-                          className="form-label text-xs font-bold mb-0.5"
+                          className="form-label text-[11px] sm:text-xs font-bold mb-0.5"
                         >
                           Confirm
                         </label>
@@ -1071,7 +1062,7 @@ export default function AuthPortalPage({
                           <input
                             id="reg-confirm-password"
                             type={showPassword ? "text" : "password"}
-                            className={`form-control py-1.5 text-sm ${
+                            className={`form-control py-1.5 text-sm min-w-0 ${
                               registerErrors.confirmPassword ? "is-invalid" : ""
                             }`}
                             value={registerValues.confirmPassword}
@@ -1116,7 +1107,7 @@ export default function AuthPortalPage({
                     </button>
                   </form>
 
-                  <p className="text-center text-xs sm:text-sm text-[var(--text-secondary)] mt-2.5 mb-0">
+                  <p className="text-center text-xs sm:text-sm text-[var(--text-secondary)] mt-2 mb-0">
                     Already have an account?{" "}
                     <button
                       type="button"
@@ -1179,7 +1170,7 @@ export default function AuthPortalPage({
                     {registerLoading ? "Verifying OTP..." : "Verify Email & Open Tracker"}
                   </button>
 
-                  <div className="flex items-center justify-between gap-2 pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <button
                       type="button"
                       className="btn btn-outline-secondary btn-sm rounded-3 text-xs font-semibold"
@@ -1221,7 +1212,7 @@ export default function AuthPortalPage({
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                      <div className="grid grid-cols-3 gap-1.5 text-[10px] sm:text-[11px] font-bold">
                         {[
                           { id: "request", label: "1. Email" },
                           { id: "verify", label: "2. Verify OTP" },
@@ -1234,7 +1225,7 @@ export default function AuthPortalPage({
                           return (
                             <div
                               key={s.id}
-                              className={`px-2 py-1.5 rounded-2 text-center border ${
+                              className={`px-1.5 sm:px-2 py-1.5 rounded-2 text-center border flex items-center justify-center leading-tight min-w-0 ${
                                 isActive
                                   ? "bg-success-subtle text-success-emphasis border-success-subtle"
                                   : isDone
@@ -1325,7 +1316,7 @@ export default function AuthPortalPage({
                         {forgotLoading ? "Verifying OTP..." : "Verify OTP Code"}
                       </button>
 
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <button
                           type="button"
                           className="btn btn-outline-secondary btn-sm rounded-3 text-xs font-semibold"
