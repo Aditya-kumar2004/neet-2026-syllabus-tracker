@@ -298,16 +298,24 @@ export default function AdminPanelPage({
     }
     const rect = event.currentTarget.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
-    const estimatedMenuHeight = 225;
-    const openUp = spaceBelow < estimatedMenuHeight && rect.top > estimatedMenuHeight;
+    const estimatedMenuHeight = 235;
+    const openUp = spaceBelow < estimatedMenuHeight && rect.top > spaceBelow;
     const anchorRight = rect.right >= 228;
+    const topPos = Math.max(12, Math.round(rect.bottom + 6));
+    const bottomPos = Math.max(12, Math.round(window.innerHeight - rect.top + 6));
+    const availableHeight = openUp
+      ? window.innerHeight - bottomPos - 12
+      : window.innerHeight - topPos - 12;
 
     setOpenMenuState({
       user,
-      top: openUp ? undefined : Math.round(rect.bottom + 6),
-      bottom: openUp ? Math.round(window.innerHeight - rect.top + 6) : undefined,
+      top: openUp ? undefined : topPos,
+      bottom: openUp ? bottomPos : undefined,
+      maxHeight: Math.max(140, Math.round(availableHeight)),
       right: anchorRight ? Math.max(12, Math.round(window.innerWidth - rect.right)) : undefined,
-      left: anchorRight ? undefined : Math.max(12, Math.round(rect.left)),
+      left: anchorRight
+        ? undefined
+        : Math.max(12, Math.min(Math.round(rect.left), Math.max(12, window.innerWidth - 236))),
     });
   }
 
@@ -887,7 +895,7 @@ export default function AdminPanelPage({
           {/* TAB 1: USERS & BLOCK CONTROL */}
           {activeTab === "users" && (
             <div className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base sm:text-lg font-extrabold mb-0.5 text-[var(--text-primary)]">
                     Registered Users Directory (Privacy Protected)
@@ -897,9 +905,9 @@ export default function AdminPanelPage({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 w-full lg:w-auto shrink-0">
                   <form
-                    className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto"
+                    className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto sm:flex-1 lg:flex-none"
                     onSubmit={(e) => {
                       e.preventDefault();
                       loadAdminDashboard(userSearch, userFilter);
@@ -907,14 +915,14 @@ export default function AdminPanelPage({
                   >
                     <input
                       type="search"
-                      className="form-control form-control-sm w-full sm:w-52"
+                      className="form-control form-control-sm w-full sm:flex-1 lg:w-52"
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
                       placeholder="Search name, email, location..."
                     />
                     <button
                       type="submit"
-                      className="btn btn-primary btn-sm rounded-3 text-xs font-bold w-full sm:w-auto"
+                      className="btn btn-primary btn-sm rounded-3 text-xs font-bold w-full sm:w-auto shrink-0"
                     >
                       Search
                     </button>
@@ -922,7 +930,7 @@ export default function AdminPanelPage({
 
                   <button
                     type="button"
-                    className="btn contact-submit-green btn-sm rounded-3 text-xs font-bold whitespace-nowrap w-full sm:w-auto"
+                    className="btn contact-submit-green btn-sm rounded-3 text-xs font-bold whitespace-nowrap w-full sm:w-auto shrink-0"
                     onClick={() => openCreateUserModal()}
                   >
                     + Create Account
@@ -954,10 +962,10 @@ export default function AdminPanelPage({
                 ))}
               </div>
 
-              {/* Mobile / Small Tablet Card List */}
-              <div className="md:hidden flex flex-col gap-3">
+              {/* Mobile / Tablet Card List */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
                 {users.length === 0 ? (
-                  <div className="text-center py-5 text-xs text-[var(--text-muted)]">
+                  <div className="md:col-span-2 text-center py-5 text-xs text-[var(--text-muted)]">
                     No matching user records found.
                   </div>
                 ) : (
@@ -969,14 +977,14 @@ export default function AdminPanelPage({
                     return (
                       <article
                         key={`mobile-${u.id}`}
-                        className="p-3.5 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-2.5"
+                        className="p-3.5 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-2.5 min-w-0"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <button
                               type="button"
                               onClick={() => handleInspectUser(u)}
-                              className="btn btn-link p-0 text-left text-decoration-none text-sm font-extrabold text-[var(--color-primary)] hover:underline break-words"
+                              className="btn btn-link p-0 text-left text-decoration-none text-sm font-extrabold text-[var(--color-primary)] hover:underline whitespace-normal max-w-full break-words"
                               title="Click to view syllabus progress, scheduled tasks, and usage"
                             >
                               {u.fullName}
@@ -1065,7 +1073,7 @@ export default function AdminPanelPage({
                 )}
               </div>
 
-              <div className="hidden md:block table-responsive">
+              <div className="hidden lg:block table-responsive">
                 <table className="table table-sm align-middle mb-0 text-xs">
                   <thead>
                     <tr className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
@@ -1098,7 +1106,7 @@ export default function AdminPanelPage({
                                 <button
                                   type="button"
                                   onClick={() => handleInspectUser(u)}
-                                  className="btn btn-link p-0 text-left text-decoration-none font-bold text-[var(--color-primary)] hover:underline"
+                                  className="btn btn-link p-0 text-left text-decoration-none font-bold text-[var(--color-primary)] hover:underline whitespace-normal max-w-full break-words"
                                   title="Click to inspect syllabus progress, scheduled tasks, and usage"
                                 >
                                   {u.fullName}
@@ -1300,17 +1308,17 @@ export default function AdminPanelPage({
                 </p>
               </div>
 
-              {/* Mobile / Small Tablet Card List */}
-              <div className="md:hidden flex flex-col gap-2.5">
+              {/* Mobile / Tablet Card List */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 lg:hidden">
                 {reminders.length === 0 ? (
-                  <div className="text-center py-5 text-xs text-[var(--text-muted)]">
+                  <div className="md:col-span-2 text-center py-5 text-xs text-[var(--text-muted)]">
                     No study targets scheduled yet.
                   </div>
                 ) : (
                   reminders.map((r) => (
                     <div
                       key={`mobile-rem-${r.id}`}
-                      className="p-3 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-1.5 text-xs"
+                      className="p-3 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-1.5 text-xs min-w-0"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
@@ -1348,7 +1356,7 @@ export default function AdminPanelPage({
                 )}
               </div>
 
-              <div className="hidden md:block table-responsive">
+              <div className="hidden lg:block table-responsive">
                 <table className="table table-sm align-middle mb-0 text-xs">
                   <thead>
                     <tr className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
@@ -1419,10 +1427,10 @@ export default function AdminPanelPage({
                 </p>
               </div>
 
-              {/* Mobile / Small Tablet Card List */}
-              <div className="md:hidden flex flex-col gap-2.5">
+              {/* Mobile / Tablet Card List */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 lg:hidden">
                 {securityLogs.length === 0 ? (
-                  <div className="text-center py-5 text-xs text-[var(--text-muted)]">
+                  <div className="md:col-span-2 text-center py-5 text-xs text-[var(--text-muted)]">
                     No OTP activity logged yet.
                   </div>
                 ) : (
@@ -1431,7 +1439,7 @@ export default function AdminPanelPage({
                     return (
                       <div
                         key={`mobile-sec-${log.id}`}
-                        className="p-3 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-1.5 text-xs"
+                        className="p-3 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-1.5 text-xs min-w-0"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <span className="font-semibold text-[var(--text-primary)] break-all min-w-0 flex-1">
@@ -1456,7 +1464,7 @@ export default function AdminPanelPage({
                 )}
               </div>
 
-              <div className="hidden md:block table-responsive">
+              <div className="hidden lg:block table-responsive">
                 <table className="table table-sm align-middle mb-0 text-xs">
                   <thead>
                     <tr className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
@@ -1906,10 +1914,11 @@ export default function AdminPanelPage({
             <div
               role="menu"
               aria-label={`Actions for ${openMenuState.user.fullName}`}
-              className="fixed w-56 max-w-[calc(100vw-24px)] rounded-4 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-lg p-1.5 flex flex-col gap-0.5"
+              className="fixed w-56 max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-4 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-lg p-1.5 flex flex-col gap-0.5"
               style={{
                 top: openMenuState.top,
                 bottom: openMenuState.bottom,
+                maxHeight: openMenuState.maxHeight,
                 right: openMenuState.right,
                 left: openMenuState.left,
               }}

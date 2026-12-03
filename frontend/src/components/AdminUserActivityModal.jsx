@@ -280,8 +280,8 @@ export default function AdminUserActivityModal({
             {user && (
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                 <span className="break-all font-semibold">{user.email}</span>
-                {user.phone && <span>&bull; {user.phone}</span>}
-                {user.location && <span>&bull; {user.location}</span>}
+                {user.phone && <span className="break-words">&bull; {user.phone}</span>}
+                {user.location && <span className="break-words">&bull; {user.location}</span>}
               </div>
             )}
           </div>
@@ -338,13 +338,13 @@ export default function AdminUserActivityModal({
                 )}
               </div>
 
-              <div className="text-[11px] text-[var(--text-secondary)] font-medium">
+              <div className="min-w-0 text-[11px] text-[var(--text-secondary)] font-medium break-words">
                 {engagement.detail}
               </div>
             </div>
 
             {/* 4 Key Tracking Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-2.5 [&>*]:min-w-0">
               <div className="p-3 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col gap-0.5">
                 <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Syllabus Progress
@@ -553,7 +553,7 @@ export default function AdminUserActivityModal({
                               </div>
                             </div>
 
-                            <div className="text-right shrink-0">
+                            <div className="text-left sm:text-right shrink-0">
                               <div className="text-xs font-extrabold tabular-nums text-[var(--text-primary)]">
                                 {unit.completedTopics}/{unit.totalTopics} ({unit.completedPercent}%)
                               </div>
@@ -767,8 +767,8 @@ export default function AdminUserActivityModal({
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-2 text-center">
-                          <div className="p-2 rounded-3 bg-[var(--bg-surface)] border border-[var(--color-physics-border)]">
+                        <div className="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2 text-center [&>*]:min-w-0">
+                          <div className="p-1.5 sm:p-2 rounded-3 bg-[var(--bg-surface)] border border-[var(--color-physics-border)]">
                             <div className="text-[10.5px] font-bold text-[var(--color-physics-ink)]">
                               Physics
                             </div>
@@ -776,7 +776,7 @@ export default function AdminUserActivityModal({
                               {rec.physics}/{rec.maxPhysics}
                             </div>
                           </div>
-                          <div className="p-2 rounded-3 bg-[var(--bg-surface)] border border-[var(--color-chemistry-border)]">
+                          <div className="p-1.5 sm:p-2 rounded-3 bg-[var(--bg-surface)] border border-[var(--color-chemistry-border)]">
                             <div className="text-[10.5px] font-bold text-[var(--color-chemistry-ink)]">
                               Chemistry
                             </div>
@@ -784,7 +784,7 @@ export default function AdminUserActivityModal({
                               {rec.chemistry}/{rec.maxChemistry}
                             </div>
                           </div>
-                          <div className="p-2 rounded-3 bg-[var(--bg-surface)] border border-[var(--color-biology-border)]">
+                          <div className="p-1.5 sm:p-2 rounded-3 bg-[var(--bg-surface)] border border-[var(--color-biology-border)]">
                             <div className="text-[10.5px] font-bold text-[var(--color-biology-ink)]">
                               Biology
                             </div>
@@ -811,7 +811,7 @@ export default function AdminUserActivityModal({
                   activityFeed.map((ev) => (
                     <div
                       key={ev.id}
-                      className="p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-wrap items-start justify-between gap-2 text-xs"
+                      className="p-3 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-2 text-xs"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
