@@ -8,6 +8,7 @@ const authRoutes = require("./routes/authRoutes");
 const trackerRoutes = require("./routes/trackerRoutes");
 const contactRoutes = require("./routes/contactRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const testsRoutes = require("./routes/testsRoutes");
 const { warmMailerPool } = require("./services/mailer");
 const { startMorningReminderJob } = require("./jobs/morningReminders");
 
@@ -69,6 +70,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/tracker", trackerRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/tests", testsRoutes);
 
 async function startServer() {
   try {

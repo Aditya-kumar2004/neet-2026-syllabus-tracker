@@ -25,6 +25,9 @@ export default function TestMarksTracker({
   onToggleForm,
   onSaveTestRecord,
   onDeleteTestRecord,
+  onOpenOnlineTests,
+  onlineTestsCount = 0,
+  onlineAttemptsCount = 0,
 }) {
   const [testTitle, setTestTitle] = useState("");
   const [physicsInput, setPhysicsInput] = useState("");
@@ -216,16 +219,28 @@ export default function TestMarksTracker({
           </p>
         </div>
 
-        <button
-          type="button"
-          className={`btn btn-sm rounded-3 font-bold px-3.5 py-2 ${
-            isFormOpen ? "btn-outline-secondary" : "btn-success"
-          }`}
-          onClick={() => onToggleForm(!isFormOpen)}
-          aria-expanded={isFormOpen}
-        >
-          {isFormOpen ? "Close Score Form" : "Test Given"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenOnlineTests && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm rounded-3 font-bold px-3 py-2 text-xs"
+              onClick={onOpenOnlineTests}
+            >
+              Online Topic Tests ({onlineTestsCount})
+              {onlineAttemptsCount > 0 ? ` · ${onlineAttemptsCount} Results` : ""}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`btn btn-sm rounded-3 font-bold px-3.5 py-2 ${
+              isFormOpen ? "btn-outline-secondary" : "btn-success"
+            }`}
+            onClick={() => onToggleForm(!isFormOpen)}
+            aria-expanded={isFormOpen}
+          >
+            {isFormOpen ? "Close Score Form" : "Test Given"}
+          </button>
+        </div>
       </div>
 
       {isFormOpen && (

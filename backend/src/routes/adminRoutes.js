@@ -17,6 +17,10 @@ const {
 } = require("../middleware/auth");
 const { getIstDateInfo } = require("../jobs/morningReminders");
 const { sendAdminFeedbackReplyEmail } = require("../services/mailer");
+const {
+  gradeOnlineTest,
+  validateOnlineTestInput,
+} = require("../utils/testValidation");
 
 const router = express.Router();
 
@@ -39,9 +43,16 @@ function formatAdminPublicUser(row) {
   const lastActiveAt = getLatestIsoTimestamp([
     row.last_active_at,
     row.last_test_at,
+    row.last_online_test_at,
     row.last_target_at,
     hasRealProgress ? row.progress_updated_at : null,
   ]);
+  const onlineTotalScore = Number(row.online_total_score || 0);
+  const onlineMaxScore = Number(row.online_max_score || 0);
+  const onlineAvgPercent =
+    onlineMaxScore > 0
+      ? Math.max(0, Math.round((onlineTotalScore / onlineMaxScore) * 100))
+      : 0;
 
   return {
     id: row.id,
@@ -69,6 +80,8 @@ function formatAdminPublicUser(row) {
       row.avg_test_score !== null && row.avg_test_score !== undefined
         ? Math.round(Number(row.avg_test_score))
         : 0,
+    onlineAttemptsCount: Number(row.online_attempts_count || 0),
+    onlineAvgPercent,
     activeTargetsCount: Number(row.active_targets_count || 0),
     completedTargetsCount: Number(row.completed_targets_count || 0),
     totalTargetsCount: Number(row.total_targets_count || 0),
@@ -273,7 +286,7 @@ router.get("/overview", async (_req, res) => {
   try {
     const { todayIst } = getIstDateInfo();
 
-    const [usersRes, testsRes, targetsRes, feedbackRes] = await Promise.all([
+    const [usersRes, testsRes, onlineTestsStatsRes, targetsRes, feedbackRes] = await Promise.all([
       pool.query(
         `SELECT
            COUNT(*) FILTER (WHERE role <> 'admin')::int AS total_students,
@@ -283,6 +296,11 @@ router.get("/overview", async (_req, res) => {
          FROM users`,
       ),
       pool.query(`SELECT COUNT(*)::int AS total_tests FROM test_records`),
+      pool.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM online_tests) AS total_online_tests,
+           (SELECT COUNT(*)::int FROM online_test_attempts) AS total_online_attempts`,
+      ),
       pool.query(
         `SELECT
            COUNT(*) FILTER (WHERE status = 'active')::int AS active_targets,
@@ -302,6 +320,7 @@ router.get("/overview", async (_req, res) => {
 
     const u = usersRes.rows[0] || {};
     const t = testsRes.rows[0] || {};
+    const ot = onlineTestsStatsRes.rows[0] || {};
     const st = targetsRes.rows[0] || {};
     const fb = feedbackRes.rows[0] || {};
 
@@ -314,6 +333,8 @@ router.get("/overview", async (_req, res) => {
         blockedStudents: Number(u.blocked_students || 0),
         unverifiedStudents: Number(u.unverified_students || 0),
         totalTestsLogged: Number(t.total_tests || 0),
+        totalOnlineTests: Number(ot.total_online_tests || 0),
+        totalOnlineAttempts: Number(ot.total_online_attempts || 0),
         activeTargetsCount: Number(st.active_targets || 0),
         completedTargetsCount: Number(st.completed_targets || 0),
         morningEmailsSentToday: Number(st.morning_sent_today || 0),
@@ -383,6 +404,10 @@ router.get("/users", async (req, res) => {
          COALESCE(tr.test_count, 0) AS test_count,
          tr.avg_test_score,
          tr.last_test_at,
+         COALESCE(ota.online_attempts_count, 0) AS online_attempts_count,
+         COALESCE(ota.online_total_score, 0) AS online_total_score,
+         COALESCE(ota.online_max_score, 0) AS online_max_score,
+         ota.last_online_test_at,
          COALESCE(st.active_targets_count, 0) AS active_targets_count,
          COALESCE(st.completed_targets_count, 0) AS completed_targets_count,
          COALESCE(st.total_targets_count, 0) AS total_targets_count,
@@ -397,6 +422,15 @@ router.get("/users", async (req, res) => {
          FROM test_records
          GROUP BY user_id
        ) tr ON tr.user_id = u.id
+       LEFT JOIN (
+         SELECT user_id,
+                COUNT(*)::int AS online_attempts_count,
+                COALESCE(SUM(score), 0)::int AS online_total_score,
+                COALESCE(SUM(max_score), 0)::int AS online_max_score,
+                MAX(submitted_at) AS last_online_test_at
+         FROM online_test_attempts
+         GROUP BY user_id
+       ) ota ON ota.user_id = u.id
        LEFT JOIN (
          SELECT user_id,
                 COUNT(*) FILTER (WHERE status = 'active')::int AS active_targets_count,
@@ -467,13 +501,23 @@ router.get("/users/:id/activity", async (req, res) => {
     }
 
     const uRow = userRes.rows[0];
-    const [testsRes, targetsRes, otpsRes] = await Promise.all([
+    const [testsRes, onlineAttemptsRes, targetsRes, otpsRes] = await Promise.all([
       pool.query(
         `SELECT id, title, physics, chemistry, biology, max_physics, max_chemistry, max_biology,
                 total, max_total, recorded_at, created_at
          FROM test_records
          WHERE user_id = $1
          ORDER BY recorded_at DESC`,
+        [targetId],
+      ),
+      pool.query(
+        `SELECT id, test_id, test_title, subject, chapter_name, total_questions,
+                correct_count, wrong_count, unattempted_count, score, max_score,
+                marks_per_correct, negative_marks, time_taken_seconds,
+                camera_verified, email_sent, email_error, submitted_at
+         FROM online_test_attempts
+         WHERE user_id = $1
+         ORDER BY submitted_at DESC`,
         [targetId],
       ),
       pool.query(
@@ -541,6 +585,18 @@ router.get("/users/:id/activity", async (req, res) => {
       studyTargets.flatMap((t) => [t.updatedAt, t.createdAt, t.completedAt]),
     );
 
+    const onlineTotalScore = onlineAttemptsRes.rows.reduce(
+      (sum, a) => sum + Number(a.score || 0),
+      0,
+    );
+    const onlineMaxScore = onlineAttemptsRes.rows.reduce(
+      (sum, a) => sum + Number(a.max_score || 0),
+      0,
+    );
+    const latestOnlineTestAt = getLatestIsoTimestamp(
+      onlineAttemptsRes.rows.map((a) => a.submitted_at),
+    );
+
     const formattedUser = formatAdminPublicUser({
       ...uRow,
       completed_topics_count: completedIds.length,
@@ -548,11 +604,35 @@ router.get("/users/:id/activity", async (req, res) => {
       test_count: testRecords.length,
       avg_test_score: avgTestScore,
       last_test_at: latestTestAt || null,
+      online_attempts_count: onlineAttemptsRes.rows.length,
+      online_total_score: onlineTotalScore,
+      online_max_score: onlineMaxScore,
+      last_online_test_at: latestOnlineTestAt || null,
       active_targets_count: studyTargets.filter((t) => t.status === "active").length,
       completed_targets_count: studyTargets.filter((t) => t.status === "completed").length,
       total_targets_count: studyTargets.length,
       last_target_at: latestTargetAt || null,
     });
+
+    const onlineTestAttempts = onlineAttemptsRes.rows.map((a) => ({
+      id: a.id,
+      testId: a.test_id,
+      testTitle: a.test_title,
+      subject: a.subject,
+      chapterName: a.chapter_name,
+      totalQuestions: Number(a.total_questions || 0),
+      correctCount: Number(a.correct_count || 0),
+      wrongCount: Number(a.wrong_count || 0),
+      unattemptedCount: Number(a.unattempted_count || 0),
+      score: Number(a.score || 0),
+      maxScore: Number(a.max_score || 0),
+      marksPerCorrect: Number(a.marks_per_correct || 4),
+      negativeMarks: Number(a.negative_marks ?? 1),
+      timeTakenSeconds: Number(a.time_taken_seconds || 0),
+      cameraVerified: Boolean(a.camera_verified),
+      emailSent: Boolean(a.email_sent),
+      submittedAt: a.submitted_at ? new Date(a.submitted_at).toISOString() : "",
+    }));
 
     return res.status(200).json({
       ok: true,
@@ -572,6 +652,7 @@ router.get("/users/:id/activity", async (req, res) => {
           : "",
       },
       testRecords,
+      onlineTestAttempts,
       studyTargets,
       recentOtps: otpsRes.rows.map((o) => ({
         id: o.id,
@@ -1051,6 +1132,432 @@ router.get("/security-logs", async (_req, res) => {
     return res.status(500).json({
       ok: false,
       error: "Could not load OTP activity logs.",
+    });
+  }
+});
+
+// GET /api/admin/tests (List all online topic/chapter tests with attempt stats)
+router.get("/tests", async (_req, res) => {
+  try {
+    const testsRes = await pool.query(
+      `SELECT
+         t.*,
+         COALESCE(stats.attempt_count, 0)::int AS attempt_count,
+         stats.avg_score,
+         stats.last_attempt_at
+       FROM online_tests t
+       LEFT JOIN (
+         SELECT
+           test_id,
+           COUNT(*)::int AS attempt_count,
+           AVG(score) AS avg_score,
+           MAX(submitted_at) AS last_attempt_at
+         FROM online_test_attempts
+         GROUP BY test_id
+       ) stats ON stats.test_id = t.id
+       ORDER BY t.created_at DESC`,
+    );
+
+    return res.status(200).json({
+      ok: true,
+      tests: testsRes.rows.map((row) => {
+        const questions = Array.isArray(row.questions) ? row.questions : [];
+        return {
+          id: row.id,
+          title: row.title,
+          subject: row.subject,
+          chapterName: row.chapter_name,
+          description: row.description || "",
+          durationMinutes: Number(row.duration_minutes || 30),
+          marksPerCorrect: Number(row.marks_per_correct || 4),
+          negativeMarks: Number(row.negative_marks ?? 1),
+          isPublished: Boolean(row.is_published),
+          questionCount: questions.length,
+          questions,
+          attemptCount: Number(row.attempt_count || 0),
+          avgScore:
+            row.avg_score !== null && row.avg_score !== undefined
+              ? Math.round(Number(row.avg_score))
+              : null,
+          lastAttemptAt: row.last_attempt_at
+            ? new Date(row.last_attempt_at).toISOString()
+            : "",
+          createdAt: row.created_at ? new Date(row.created_at).toISOString() : "",
+          updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : "",
+        };
+      }),
+    });
+  } catch (err) {
+    console.error("Admin fetch online tests error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not load online topic tests right now.",
+    });
+  }
+});
+
+// POST /api/admin/tests (Create a new topic/chapter MCQ test with answers)
+router.post("/tests", async (req, res) => {
+  try {
+    const check = validateOnlineTestInput(req.body || {});
+    if (!check.valid) {
+      return res.status(400).json({
+        ok: false,
+        error: Object.values(check.errors)[0],
+        fieldErrors: check.errors,
+      });
+    }
+
+    const {
+      title,
+      subject,
+      chapterName,
+      description,
+      durationMinutes,
+      marksPerCorrect,
+      negativeMarks,
+      isPublished,
+      questions,
+    } = check.cleaned;
+
+    const testId = `ot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const insertRes = await pool.query(
+      `INSERT INTO online_tests (
+         id, title, subject, chapter_name, description, duration_minutes,
+         marks_per_correct, negative_marks, questions, is_published, created_by_user_id
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11)
+       RETURNING *`,
+      [
+        testId,
+        title,
+        subject,
+        chapterName,
+        description,
+        durationMinutes,
+        marksPerCorrect,
+        negativeMarks,
+        JSON.stringify(questions),
+        isPublished,
+        req.user.id,
+      ],
+    );
+
+    const row = insertRes.rows[0];
+    return res.status(201).json({
+      ok: true,
+      message: `Topic test "${title}" (${chapterName}) saved cleanly.`,
+      test: {
+        id: row.id,
+        title: row.title,
+        subject: row.subject,
+        chapterName: row.chapter_name,
+        description: row.description || "",
+        durationMinutes: Number(row.duration_minutes || 30),
+        marksPerCorrect: Number(row.marks_per_correct || 4),
+        negativeMarks: Number(row.negative_marks ?? 1),
+        isPublished: Boolean(row.is_published),
+        questionCount: Array.isArray(row.questions) ? row.questions.length : 0,
+        questions: Array.isArray(row.questions) ? row.questions : [],
+        attemptCount: 0,
+        avgScore: null,
+        createdAt: row.created_at ? new Date(row.created_at).toISOString() : "",
+        updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : "",
+      },
+    });
+  } catch (err) {
+    console.error("Admin create online test error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not save topic test right now.",
+    });
+  }
+});
+
+// PUT /api/admin/tests/:id (Update MCQ test paper, answers, or publish status)
+router.put("/tests/:id", async (req, res) => {
+  try {
+    const check = validateOnlineTestInput(req.body || {});
+    if (!check.valid) {
+      return res.status(400).json({
+        ok: false,
+        error: Object.values(check.errors)[0],
+        fieldErrors: check.errors,
+      });
+    }
+
+    const {
+      title,
+      subject,
+      chapterName,
+      description,
+      durationMinutes,
+      marksPerCorrect,
+      negativeMarks,
+      isPublished,
+      questions,
+    } = check.cleaned;
+
+    const updateRes = await pool.query(
+      `UPDATE online_tests
+       SET title = $1,
+           subject = $2,
+           chapter_name = $3,
+           description = $4,
+           duration_minutes = $5,
+           marks_per_correct = $6,
+           negative_marks = $7,
+           questions = $8::jsonb,
+           is_published = $9,
+           updated_at = NOW()
+       WHERE id = $10
+       RETURNING *`,
+      [
+        title,
+        subject,
+        chapterName,
+        description,
+        durationMinutes,
+        marksPerCorrect,
+        negativeMarks,
+        JSON.stringify(questions),
+        isPublished,
+        req.params.id,
+      ],
+    );
+
+    if (updateRes.rows.length === 0) {
+      return res.status(404).json({
+        ok: false,
+        error: "Topic test not found.",
+      });
+    }
+
+    const row = updateRes.rows[0];
+    return res.status(200).json({
+      ok: true,
+      message: `Topic test "${title}" updated cleanly.`,
+      test: {
+        id: row.id,
+        title: row.title,
+        subject: row.subject,
+        chapterName: row.chapter_name,
+        description: row.description || "",
+        durationMinutes: Number(row.duration_minutes || 30),
+        marksPerCorrect: Number(row.marks_per_correct || 4),
+        negativeMarks: Number(row.negative_marks ?? 1),
+        isPublished: Boolean(row.is_published),
+        questionCount: Array.isArray(row.questions) ? row.questions.length : 0,
+        questions: Array.isArray(row.questions) ? row.questions : [],
+        createdAt: row.created_at ? new Date(row.created_at).toISOString() : "",
+        updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : "",
+      },
+    });
+  } catch (err) {
+    console.error("Admin update online test error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not update topic test right now.",
+    });
+  }
+});
+
+// DELETE /api/admin/tests/:id
+router.delete("/tests/:id", async (req, res) => {
+  try {
+    const delRes = await pool.query(
+      `DELETE FROM online_tests WHERE id = $1 RETURNING id, title`,
+      [req.params.id],
+    );
+    if (delRes.rows.length === 0) {
+      return res.status(404).json({ ok: false, error: "Topic test not found." });
+    }
+    return res.status(200).json({
+      ok: true,
+      deletedTestId: delRes.rows[0].id,
+      message: `Deleted topic test "${delRes.rows[0].title}".`,
+    });
+  } catch (err) {
+    console.error("Admin delete online test error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not delete topic test right now.",
+    });
+  }
+});
+
+// GET /api/admin/test-attempts (View all student online test submissions across all tests/users)
+router.get("/test-attempts", async (req, res) => {
+  try {
+    const search = String(req.query?.search || "").trim();
+    const subject = String(req.query?.subject || "").trim();
+    const testId = String(req.query?.testId || "").trim();
+    const userIdParam = Number(req.query?.userId || 0);
+
+    const conditions = [];
+    const params = [];
+
+    if (search) {
+      params.push(`%${search}%`);
+      const idx = params.length;
+      conditions.push(
+        `(u.first_name ILIKE $${idx} OR u.last_name ILIKE $${idx} OR u.email ILIKE $${idx} OR a.test_title ILIKE $${idx} OR a.chapter_name ILIKE $${idx})`,
+      );
+    }
+    if (subject && subject.toLowerCase() !== "all") {
+      params.push(subject);
+      conditions.push(`LOWER(a.subject) = LOWER($${params.length})`);
+    }
+    if (testId) {
+      params.push(testId);
+      conditions.push(`a.test_id = $${params.length}`);
+    }
+    if (Number.isInteger(userIdParam) && userIdParam > 0) {
+      params.push(userIdParam);
+      conditions.push(`a.user_id = $${params.length}`);
+    }
+
+    const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    const attemptsRes = await pool.query(
+      `SELECT
+         a.id,
+         a.test_id,
+         a.user_id,
+         a.test_title,
+         a.subject,
+         a.chapter_name,
+         a.total_questions,
+         a.correct_count,
+         a.wrong_count,
+         a.unattempted_count,
+         a.score,
+         a.max_score,
+         a.marks_per_correct,
+         a.negative_marks,
+         a.time_taken_seconds,
+         a.camera_verified,
+         a.email_sent,
+         a.email_error,
+         a.submitted_at,
+         u.first_name,
+         u.last_name,
+         u.email AS student_email,
+         u.phone AS student_phone,
+         u.location AS student_location
+       FROM online_test_attempts a
+       INNER JOIN users u ON u.id = a.user_id
+       ${whereSql}
+       ORDER BY a.submitted_at DESC
+       LIMIT 300`,
+      params,
+    );
+
+    return res.status(200).json({
+      ok: true,
+      attempts: attemptsRes.rows.map((r) => ({
+        id: r.id,
+        testId: r.test_id,
+        userId: r.user_id,
+        studentName: `${r.first_name || ""} ${r.last_name || ""}`.trim(),
+        studentEmail: r.student_email,
+        studentPhone: r.student_phone || "",
+        studentLocation: r.student_location || "",
+        testTitle: r.test_title,
+        subject: r.subject,
+        chapterName: r.chapter_name,
+        totalQuestions: Number(r.total_questions || 0),
+        correctCount: Number(r.correct_count || 0),
+        wrongCount: Number(r.wrong_count || 0),
+        unattemptedCount: Number(r.unattempted_count || 0),
+        score: Number(r.score || 0),
+        maxScore: Number(r.max_score || 0),
+        marksPerCorrect: Number(r.marks_per_correct || 4),
+        negativeMarks: Number(r.negative_marks ?? 1),
+        timeTakenSeconds: Number(r.time_taken_seconds || 0),
+        cameraVerified: Boolean(r.camera_verified),
+        emailSent: Boolean(r.email_sent),
+        emailError: r.email_error || "",
+        submittedAt: r.submitted_at ? new Date(r.submitted_at).toISOString() : "",
+      })),
+    });
+  } catch (err) {
+    console.error("Admin fetch test attempts error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not load student test results right now.",
+    });
+  }
+});
+
+// GET /api/admin/test-attempts/:attemptId (Full question-by-question answer sheet for any student)
+router.get("/test-attempts/:attemptId", async (req, res) => {
+  try {
+    const attemptRes = await pool.query(
+      `SELECT
+         a.*,
+         t.questions AS test_questions,
+         u.first_name,
+         u.last_name,
+         u.email AS student_email
+       FROM online_test_attempts a
+       INNER JOIN users u ON u.id = a.user_id
+       LEFT JOIN online_tests t ON t.id = a.test_id
+       WHERE a.id = $1`,
+      [req.params.attemptId],
+    );
+
+    if (attemptRes.rows.length === 0) {
+      return res.status(404).json({
+        ok: false,
+        error: "Student test submission not found.",
+      });
+    }
+
+    const row = attemptRes.rows[0];
+    const questions = Array.isArray(row.test_questions) ? row.test_questions : [];
+    const graded = gradeOnlineTest({
+      test: {
+        questions,
+        marksPerCorrect: row.marks_per_correct,
+        negativeMarks: row.negative_marks,
+      },
+      answers: row.answers || {},
+      reviewIds: row.review_ids || [],
+      timeTakenSeconds: row.time_taken_seconds,
+      cameraVerified: row.camera_verified,
+    });
+
+    return res.status(200).json({
+      ok: true,
+      attempt: {
+        id: row.id,
+        testId: row.test_id,
+        userId: row.user_id,
+        studentName: `${row.first_name || ""} ${row.last_name || ""}`.trim(),
+        studentEmail: row.student_email,
+        testTitle: row.test_title,
+        subject: row.subject,
+        chapterName: row.chapter_name,
+        totalQuestions: Number(row.total_questions || 0),
+        correctCount: Number(row.correct_count || 0),
+        wrongCount: Number(row.wrong_count || 0),
+        unattemptedCount: Number(row.unattempted_count || 0),
+        score: Number(row.score || 0),
+        maxScore: Number(row.max_score || 0),
+        marksPerCorrect: Number(row.marks_per_correct || 4),
+        negativeMarks: Number(row.negative_marks ?? 1),
+        timeTakenSeconds: Number(row.time_taken_seconds || 0),
+        cameraVerified: Boolean(row.camera_verified),
+        emailSent: Boolean(row.email_sent),
+        submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : "",
+      },
+      questionResults: graded.questionResults,
+    });
+  } catch (err) {
+    console.error("Admin fetch single test attempt detail error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not load student answer sheet right now.",
     });
   }
 });

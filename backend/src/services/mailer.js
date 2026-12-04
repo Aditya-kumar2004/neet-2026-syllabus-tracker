@@ -729,6 +729,118 @@ async function sendAdminFeedbackReplyEmail({
   });
 }
 
+function formatDurationSeconds(totalSec) {
+  const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return `${mins}m ${rem}s`;
+}
+
+async function sendOnlineTestResultEmail({
+  to,
+  fullName,
+  testTitle,
+  subject,
+  chapterName,
+  score,
+  maxScore,
+  correctCount,
+  wrongCount,
+  unattemptedCount,
+  totalQuestions,
+  marksPerCorrect,
+  negativeMarks,
+  timeTakenSeconds,
+  cameraVerified,
+}) {
+  const siteUrl = getPublicSiteUrl();
+  const resultsPageUrl = `${siteUrl}/#tests`;
+  const cleanName = String(fullName || "").trim() || "Future Doctor";
+  const pct = maxScore > 0 ? Math.max(0, Math.round((score / maxScore) * 100)) : 0;
+  const durationLabel = formatDurationSeconds(timeTakenSeconds);
+
+  const innerHtml = `
+    <p style="margin:0 0 14px 0;font-size:14.5px;line-height:1.65;color:#1e293b;">
+      Congratulations <strong>${escapeHtml(cleanName)}</strong>!<br/>
+      You have completed your proctored online topic test on the <strong>NEET (UG) 2026 Syllabus Roadmap &amp; Study Tracker</strong>. Here is your official evaluated score report:
+    </p>
+
+    <div style="margin:16px 0;padding:18px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;text-align:center;">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#1e40af;margin-bottom:4px;">
+        ${escapeHtml(subject)} &bull; Chapter: ${escapeHtml(chapterName)}
+      </div>
+      <div style="font-size:15px;font-weight:800;color:#0f172a;margin-bottom:10px;">
+        ${escapeHtml(testTitle)}
+      </div>
+      <div style="font-size:32px;font-weight:900;color:#15803d;line-height:1.1;">
+        ${score} / ${maxScore}
+      </div>
+      <div style="margin-top:6px;font-size:13px;font-weight:700;color:#334155;">
+        Score Percentage: ${pct}% &bull; Marking: +${marksPerCorrect} / -${negativeMarks}
+      </div>
+    </div>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-bottom:16px;">
+      <tr>
+        <td style="padding:10px;border:1px solid #e2e8f0;background:#f0fdf4;text-align:center;width:33.33%;">
+          <div style="font-size:11px;font-weight:700;color:#166534;text-transform:uppercase;">Correct</div>
+          <div style="font-size:18px;font-weight:800;color:#15803d;">${correctCount}</div>
+        </td>
+        <td style="padding:10px;border:1px solid #e2e8f0;background:#fef2f2;text-align:center;width:33.33%;">
+          <div style="font-size:11px;font-weight:700;color:#991b1b;text-transform:uppercase;">Wrong</div>
+          <div style="font-size:18px;font-weight:800;color:#dc2626;">${wrongCount}</div>
+        </td>
+        <td style="padding:10px;border:1px solid #e2e8f0;background:#f8fafc;text-align:center;width:33.33%;">
+          <div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;">Skipped</div>
+          <div style="font-size:18px;font-weight:800;color:#0f172a;">${unattemptedCount}</div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="padding:12px 16px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;font-size:13px;line-height:1.6;color:#334155;">
+      <strong>Total Questions:</strong> ${totalQuestions}<br/>
+      <strong>Time Taken:</strong> ${escapeHtml(durationLabel)}<br/>
+      <strong>Live Camera Proctoring:</strong> ${cameraVerified ? "Active & Verified" : "Not Available on Device"}<br/>
+      <strong>Stored Result:</strong> Saved to your Test Results page under <em>${escapeHtml(chapterName)}</em>.
+    </div>
+
+    <div style="text-align:center;margin-top:20px;">
+      <a href="${escapeHtml(resultsPageUrl)}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#15803d;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">View Saved Test Results</a>
+    </div>
+  `;
+
+  const html = buildBrandedEmailShell({
+    title: `Test Score: ${testTitle}`,
+    greetingName: cleanName,
+    badgeText: "Official Topic Test Score Report",
+    badgeColor: "#15803d",
+    innerHtml,
+  });
+
+  const text = [
+    `NEET (UG) 2026 — Official Topic Test Score Report`,
+    `Student: ${cleanName}`,
+    `Test: ${testTitle}`,
+    `Subject: ${subject}`,
+    `Chapter: ${chapterName}`,
+    `Final Marks: ${score} / ${maxScore} (${pct}%)`,
+    `Correct: ${correctCount} (+${marksPerCorrect} each)`,
+    `Wrong: ${wrongCount} (-${negativeMarks} each)`,
+    `Unattempted: ${unattemptedCount} / ${totalQuestions}`,
+    `Time Taken: ${durationLabel}`,
+    `Camera Proctoring: ${cameraVerified ? "Active" : "Not Available"}`,
+    "",
+    `Your marks and chapter name have also been saved to your Test Results page: ${resultsPageUrl}`,
+  ].join("\n");
+
+  return sendMail({
+    to,
+    subject: `Your Test Score: ${score}/${maxScore} in ${chapterName} (${testTitle}) — NEET 2026`,
+    html,
+    text,
+  });
+}
+
 module.exports = {
   isMailerConfigured,
   warmMailerPool,
@@ -741,4 +853,5 @@ module.exports = {
   sendPreStartTargetReminderEmail,
   sendFeedbackThankYouEmail,
   sendAdminFeedbackReplyEmail,
+  sendOnlineTestResultEmail,
 };

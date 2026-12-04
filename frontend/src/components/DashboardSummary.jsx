@@ -48,6 +48,9 @@ export default function DashboardSummary({
   onToggleTestForm,
   onSaveTestRecord,
   onDeleteTestRecord,
+  onOpenOnlineTests,
+  onlineTestsCount = 0,
+  onlineAttemptsCount = 0,
 }) {
   const [howToUseOpen, setHowToUseOpen] = useState(false);
   const [isEditingExamDate, setIsEditingExamDate] = useState(false);
@@ -422,6 +425,9 @@ export default function DashboardSummary({
             onToggleForm={onToggleTestForm}
             onSaveTestRecord={onSaveTestRecord}
             onDeleteTestRecord={onDeleteTestRecord}
+            onOpenOnlineTests={onOpenOnlineTests}
+            onlineTestsCount={onlineTestsCount}
+            onlineAttemptsCount={onlineAttemptsCount}
           />
         </div>
       </div>

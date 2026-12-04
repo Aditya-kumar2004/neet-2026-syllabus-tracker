@@ -272,4 +272,69 @@ export const adminApi = {
   fetchSecurityLogs(token) {
     return apiRequest("/api/admin/security-logs", { token });
   },
+  fetchOnlineTests(token) {
+    return apiRequest("/api/admin/tests", { token });
+  },
+  createOnlineTest(token, payload) {
+    return apiRequest("/api/admin/tests", {
+      method: "POST",
+      token,
+      body: payload,
+    });
+  },
+  updateOnlineTest(token, testId, payload) {
+    return apiRequest(`/api/admin/tests/${encodeURIComponent(testId)}`, {
+      method: "PUT",
+      token,
+      body: payload,
+    });
+  },
+  deleteOnlineTest(token, testId) {
+    return apiRequest(`/api/admin/tests/${encodeURIComponent(testId)}`, {
+      method: "DELETE",
+      token,
+    });
+  },
+  fetchAllTestAttempts(
+    token,
+    { search = "", subject = "All", testId = "", userId = "" } = {},
+  ) {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("search", search.trim());
+    if (subject && subject !== "All") params.set("subject", subject);
+    if (testId) params.set("testId", testId);
+    if (userId) params.set("userId", String(userId));
+    const qs = params.toString();
+    return apiRequest(`/api/admin/test-attempts${qs ? `?${qs}` : ""}`, { token });
+  },
+  fetchStudentAttemptDetail(token, attemptId) {
+    return apiRequest(
+      `/api/admin/test-attempts/${encodeURIComponent(attemptId)}`,
+      { token },
+    );
+  },
+};
+
+export const testsApi = {
+  listTests(token) {
+    return apiRequest("/api/tests", { token });
+  },
+  listMyAttempts(token) {
+    return apiRequest("/api/tests/my-attempts", { token });
+  },
+  getAttemptDetail(token, attemptId) {
+    return apiRequest(`/api/tests/my-attempts/${encodeURIComponent(attemptId)}`, {
+      token,
+    });
+  },
+  startTest(token, testId) {
+    return apiRequest(`/api/tests/${encodeURIComponent(testId)}/start`, { token });
+  },
+  submitTest(token, testId, payload) {
+    return apiRequest(`/api/tests/${encodeURIComponent(testId)}/submit`, {
+      method: "POST",
+      token,
+      body: payload,
+    });
+  },
 };

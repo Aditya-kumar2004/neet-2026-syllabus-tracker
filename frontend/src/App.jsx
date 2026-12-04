@@ -12,12 +12,14 @@ import LandingPage from "./components/LandingPage";
 import RoadmapSection from "./components/RoadmapSection";
 import StickyProgressBar from "./components/StickyProgressBar";
 import TargetPlannerPage from "./components/TargetPlannerPage";
+import OnlineTestCenterPage from "./components/OnlineTestCenterPage";
 import ToastContainer from "./components/ToastContainer";
 import Toolbar from "./components/Toolbar";
 import { SYLLABUS } from "./data/syllabus";
 import {
   loadSavedAuthToken,
   saveAuthToken,
+  testsApi,
   trackerApi,
 } from "./utils/apiClient";
 import {
@@ -119,11 +121,21 @@ export default function App() {
   const [emailConfig, setEmailConfig] = useState(() => loadEmailConfig());
   const [isSyncingTargets, setIsSyncingTargets] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
-  const [activePage, setActivePage] = useState(() =>
-    typeof window !== "undefined" && window.location.hash === "#targets"
-      ? "targets"
-      : "roadmap",
-  );
+  const [activePage, setActivePage] = useState(() => {
+    if (typeof window === "undefined") {
+      return "roadmap";
+    }
+    if (window.location.hash === "#targets") {
+      return "targets";
+    }
+    if (window.location.hash === "#tests") {
+      return "tests";
+    }
+    return "roadmap";
+  });
+  const [onlineTests, setOnlineTests] = useState([]);
+  const [onlineAttempts, setOnlineAttempts] = useState([]);
+  const [onlineTestsLoading, setOnlineTestsLoading] = useState(false);
   const [theme, setTheme] = useState(() => getInitialTheme());
 
   const [activeSubject, setActiveSubject] = useState("All");
@@ -475,6 +487,8 @@ export default function App() {
     setExamDate("");
     setTestRecords([]);
     setStudyTargets([]);
+    setOnlineTests([]);
+    setOnlineAttempts([]);
     saveProgress({ completedIds: [], revisedIds: [], examDate: "" });
     saveTestRecords([]);
     saveStudyTargets([]);
@@ -497,16 +511,21 @@ export default function App() {
   }, [addToast]);
 
   useEffect(() => {
-    function handlePopState() {
-      setRoutePath(normalizeAuthRoute(window.location.pathname));
+    function syncActivePageFromHash() {
       if (window.location.hash === "#targets") {
         setActivePage("targets");
+      } else if (window.location.hash === "#tests") {
+        setActivePage("tests");
+      } else {
+        setActivePage("roadmap");
       }
     }
+    function handlePopState() {
+      setRoutePath(normalizeAuthRoute(window.location.pathname));
+      syncActivePageFromHash();
+    }
     function handleHashChange() {
-      if (window.location.hash === "#targets") {
-        setActivePage("targets");
-      }
+      syncActivePageFromHash();
     }
     window.addEventListener("popstate", handlePopState);
     window.addEventListener("hashchange", handleHashChange);
@@ -515,6 +534,33 @@ export default function App() {
       window.removeEventListener("hashchange", handleHashChange);
     };
   }, []);
+
+  const loadOnlineTestsData = useCallback(async () => {
+    if (!authToken) {
+      return;
+    }
+    setOnlineTestsLoading(true);
+    try {
+      const [testsRes, attemptsRes] = await Promise.all([
+        testsApi.listTests(authToken).catch(() => ({ tests: [] })),
+        testsApi.listMyAttempts(authToken).catch(() => ({ attempts: [] })),
+      ]);
+      setOnlineTests(Array.isArray(testsRes.tests) ? testsRes.tests : []);
+      setOnlineAttempts(Array.isArray(attemptsRes.attempts) ? attemptsRes.attempts : []);
+    } finally {
+      setOnlineTestsLoading(false);
+    }
+  }, [authToken]);
+
+  useEffect(() => {
+    if (!authToken || !currentUser) {
+      return undefined;
+    }
+    const timerId = window.setTimeout(() => {
+      loadOnlineTestsData();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [authToken, currentUser, loadOnlineTestsData]);
 
   const handleAdminAuthenticated = useCallback(
     async (token, user) => {
@@ -704,14 +750,6 @@ export default function App() {
   const forceExpandUnits =
     isPrinting || searchQuery.trim().length > 0 || statusFilter !== "all";
 
-  useEffect(() => {
-    function handleHashChange() {
-      setActivePage(window.location.hash === "#targets" ? "targets" : "roadmap");
-    }
-    window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
-  }, []);
-
   const handleToggleTheme = useCallback(() => {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
@@ -728,13 +766,25 @@ export default function App() {
     }
   }, [theme, authToken, completedIds, revisedIds, examDate]);
 
-  const handleSelectPage = useCallback((pageName) => {
-    setActivePage(pageName);
-    const nextHash = pageName === "targets" ? "#targets" : "#roadmap";
-    if (window.location.hash !== nextHash) {
-      window.history.replaceState(null, "", nextHash);
-    }
-  }, []);
+  const handleSelectPage = useCallback(
+    (pageName) => {
+      setActivePage(pageName);
+      const nextHash =
+        pageName === "targets"
+          ? "#targets"
+          : pageName === "tests"
+            ? "#tests"
+            : "#roadmap";
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(null, "", nextHash);
+      }
+      if (pageName === "tests") {
+        loadOnlineTestsData();
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [loadOnlineTestsData],
+  );
 
   const handleJumpToSubject = useCallback((subjectName) => {
     setActiveSubject(subjectName);
@@ -1665,13 +1715,27 @@ export default function App() {
                   </span>
                 </button>
 
+                <button
+                  type="button"
+                  className={`page-nav-pill btn btn-sm rounded-pill px-2 sm:px-3 py-1.5 text-[11.5px] sm:text-xs font-bold leading-tight min-w-0 d-inline-flex align-items-center justify-center gap-1.5 sm:gap-2 ${
+                    activePage === "tests" ? "btn-primary shadow-xs" : "btn-outline-secondary"
+                  } ${currentUser.role !== "admin" ? "col-span-2 sm:col-auto" : ""}`}
+                  onClick={() => handleSelectPage("tests")}
+                  aria-current={activePage === "tests" ? "page" : undefined}
+                >
+                  <span className="truncate">Tests &amp; Results</span>
+                  <span className="badge rounded-pill bg-white text-dark border text-[10px] sm:text-[10.5px] tabular-nums shrink-0">
+                    {onlineTests.length}
+                  </span>
+                </button>
+
                 {currentUser.role === "admin" && (
                   <button
                     type="button"
-                    className="page-nav-pill col-span-2 sm:col-auto btn btn-outline-success btn-sm rounded-pill px-3 py-1.5 text-xs font-bold d-inline-flex align-items-center justify-center gap-1.5"
+                    className="page-nav-pill btn btn-outline-success btn-sm rounded-pill px-2 sm:px-3 py-1.5 text-[11.5px] sm:text-xs font-bold d-inline-flex align-items-center justify-center gap-1.5"
                     onClick={() => navigateTo("/admin")}
                   >
-                    <span>Admin Panel</span>
+                    <span className="truncate">Admin Panel</span>
                   </button>
                 )}
               </div>
@@ -1709,6 +1773,9 @@ export default function App() {
                   onToggleTestForm={setIsTestFormOpen}
                   onSaveTestRecord={handleSaveTestRecord}
                   onDeleteTestRecord={handleDeleteTestRecord}
+                  onOpenOnlineTests={() => handleSelectPage("tests")}
+                  onlineTestsCount={onlineTests.length}
+                  onlineAttemptsCount={onlineAttempts.length}
                 />
 
                 <Toolbar
@@ -1747,6 +1814,24 @@ export default function App() {
                 />
               </main>
             </>
+          ) : activePage === "tests" ? (
+            <main id="main-content" className="main-content flex-1 py-6 sm:py-8">
+              <OnlineTestCenterPage
+                key={`online-tests-${currentUser.id}`}
+                authToken={authToken}
+                currentUser={currentUser}
+                onlineTests={onlineTests}
+                onlineAttempts={onlineAttempts}
+                testsLoading={onlineTestsLoading}
+                onRefreshTests={loadOnlineTestsData}
+                onNotify={addToast}
+                testRecords={testRecords}
+                isTestFormOpen={isTestFormOpen}
+                onToggleTestForm={setIsTestFormOpen}
+                onSaveTestRecord={handleSaveTestRecord}
+                onDeleteTestRecord={handleDeleteTestRecord}
+              />
+            </main>
           ) : (
             <main id="main-content" className="main-content flex-1 py-6 sm:py-8">
               <TargetPlannerPage

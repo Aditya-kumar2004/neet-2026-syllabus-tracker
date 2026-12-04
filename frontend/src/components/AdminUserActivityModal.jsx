@@ -21,10 +21,13 @@ export default function AdminUserActivityModal({
   loading,
   error,
   data,
+  initialTab = "progress",
+  loadingAttemptId = null,
+  onOpenAttemptPaper,
   onClose,
   onRetry,
 }) {
-  const [modalTab, setModalTab] = useState("progress");
+  const [modalTab, setModalTab] = useState(initialTab);
   const [subjectFilter, setSubjectFilter] = useState("All");
   const [unitStatusFilter, setUnitStatusFilter] = useState("all");
   const [expandedUnitId, setExpandedUnitId] = useState("");
@@ -128,8 +131,11 @@ export default function AdminUserActivityModal({
 
   const testSummary = useMemo(() => {
     const tests = Array.isArray(data?.testRecords) ? data.testRecords : [];
+    const onlineAttempts = Array.isArray(data?.onlineTestAttempts)
+      ? data.onlineTestAttempts
+      : [];
     if (tests.length === 0) {
-      return { tests, highest: null, average: 0, avgMax: 720 };
+      return { tests, onlineAttempts, highest: null, average: 0, avgMax: 720 };
     }
     const highest = tests.reduce(
       (best, curr) => (curr.total > best.total ? curr : best),
@@ -141,7 +147,7 @@ export default function AdminUserActivityModal({
     const avgMax = Math.round(
       tests.reduce((sum, item) => sum + item.maxTotal, 0) / tests.length,
     );
-    return { tests, highest, average, avgMax };
+    return { tests, onlineAttempts, highest, average, avgMax };
   }, [data]);
 
   const activityFeed = useMemo(() => {
@@ -172,6 +178,17 @@ export default function AdminUserActivityModal({
         badgeCls: "bg-primary-subtle text-primary-emphasis",
         title: `Syllabus progress saved (${syllabusStats.overall.completedTopics}/610 completed, ${syllabusStats.overall.revisedTopics} revised)`,
         detail: `Overall roadmap mastery: ${syllabusStats.overall.completedPercent}%`,
+      });
+    }
+
+    for (const att of testSummary.onlineAttempts) {
+      events.push({
+        id: `ev-online-test-${att.id}`,
+        ts: att.submittedAt,
+        badge: "Topic Test",
+        badgeCls: "bg-success-subtle text-success-emphasis",
+        title: `Completed topic test: ${att.testTitle} (${att.chapterName})`,
+        detail: `Score ${att.score}/${att.maxScore} · ${att.correctCount} right, ${att.wrongCount} wrong · Camera ${att.cameraVerified ? "ON" : "N/A"} · Email ${att.emailSent ? "Sent" : "Pending"}`,
       });
     }
 
@@ -411,7 +428,7 @@ export default function AdminUserActivityModal({
                 },
                 {
                   id: "tests",
-                  label: `Mock Tests (${testSummary.tests.length})`,
+                  label: `Tests (${testSummary.onlineAttempts.length + testSummary.tests.length})`,
                 },
                 {
                   id: "activity",
@@ -738,14 +755,102 @@ export default function AdminUserActivityModal({
               </div>
             )}
 
-            {/* TAB C: PRACTICE TEST SCORES */}
+            {/* TAB C: PRACTICE & TOPIC TEST SCORES */}
             {modalTab === "tests" && (
-              <div className="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto pr-1">
-                {testSummary.tests.length === 0 ? (
-                  <div className="p-6 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-center text-xs text-[var(--text-muted)]">
-                    This user has not logged any practice test scores yet.
+              <div className="flex flex-col gap-3 max-h-[380px] overflow-y-auto pr-1">
+                {testSummary.onlineAttempts.length > 0 && (
+                  <div className="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2 text-xs">
+                    <div className="p-2.5 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                      <span className="block text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                        Topic Tests Attempted
+                      </span>
+                      <strong className="text-base font-extrabold text-[var(--color-primary)]">
+                        {testSummary.onlineAttempts.length}
+                      </strong>
+                    </div>
+                    <div className="p-2.5 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                      <span className="block text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                        Topic Avg Accuracy
+                      </span>
+                      <strong className="text-base font-extrabold text-[var(--color-success)]">
+                        {Math.round(
+                          testSummary.onlineAttempts.reduce(
+                            (sum, item) => sum + getRoundedPercent(item.score, item.maxScore),
+                            0,
+                          ) / testSummary.onlineAttempts.length,
+                        )}
+                        %
+                      </strong>
+                    </div>
+                    <div className="p-2.5 rounded-3 border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                      <span className="block text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                        Manual Mock Logs
+                      </span>
+                      <strong className="text-base font-extrabold text-[var(--text-primary)]">
+                        {testSummary.tests.length}
+                      </strong>
+                    </div>
                   </div>
-                ) : (
+                )}
+
+                {testSummary.onlineAttempts.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--color-primary)]">
+                      Proctored Online Topic Tests ({testSummary.onlineAttempts.length})
+                    </span>
+                    {testSummary.onlineAttempts.map((att) => {
+                      const pct = getRoundedPercent(att.score, att.maxScore);
+                      return (
+                        <div
+                          key={att.id}
+                          className="p-3 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] flex flex-col gap-2 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-extrabold text-sm text-[var(--text-primary)] break-words">
+                                {att.testTitle}
+                              </div>
+                              <div className="text-[11px] font-semibold text-[var(--color-primary)] break-words">
+                                {att.subject} &bull; Chapter: {att.chapterName}
+                              </div>
+                            </div>
+                            <span className="badge rounded-pill bg-success text-white px-3 py-1 text-xs font-bold tabular-nums">
+                              {att.score} / {att.maxScore} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+                              <span>Right: {att.correctCount}</span>
+                              <span>Wrong: {att.wrongCount}</span>
+                              <span>Skipped: {att.unattemptedCount}</span>
+                              <span>Camera: {att.cameraVerified ? "Live ON" : "Off"}</span>
+                              <span>Email: {att.emailSent ? "Sent" : "Not Sent"}</span>
+                              <span>Submitted {formatAdminDateTime(att.submittedAt)}</span>
+                            </div>
+                            {onOpenAttemptPaper && (
+                              <button
+                                type="button"
+                                className="btn btn-outline-primary btn-sm rounded-3 text-[11px] font-bold shrink-0"
+                                disabled={loadingAttemptId === att.id}
+                                onClick={() => onOpenAttemptPaper(att.id)}
+                              >
+                                {loadingAttemptId === att.id
+                                  ? "Loading..."
+                                  : "View Answer Sheet"}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {testSummary.tests.length === 0 && testSummary.onlineAttempts.length === 0 ? (
+                  <div className="p-6 rounded-4 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-center text-xs text-[var(--text-muted)]">
+                    This user has not taken any topic tests or logged any mock scores yet.
+                  </div>
+                ) : testSummary.tests.length > 0 ? (
                   testSummary.tests.map((rec) => {
                     const totalPct = getRoundedPercent(rec.total, rec.maxTotal);
                     return (
@@ -796,7 +901,7 @@ export default function AdminUserActivityModal({
                       </div>
                     );
                   })
-                )}
+                ) : null}
               </div>
             )}
 

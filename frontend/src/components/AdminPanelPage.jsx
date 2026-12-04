@@ -8,6 +8,9 @@ import {
   getUserEngagementSummary,
 } from "../utils/adminActivity";
 import AdminUserActivityModal from "./AdminUserActivityModal";
+import AdminOnlineTestsManager from "./AdminOnlineTestsManager";
+import AdminTestResultsTab from "./AdminTestResultsTab";
+import OnlineTestReadOnlyViewer from "./OnlineTestReadOnlyViewer";
 
 const EMPTY_CREATE_USER_FORM = {
   firstName: "",
@@ -22,6 +25,8 @@ const EMPTY_CREATE_USER_FORM = {
 
 const ADMIN_TABS = [
   { id: "users", label: "Users & Block Control" },
+  { id: "tests", label: "Topic MCQ Tests" },
+  { id: "testResults", label: "Student Test Results" },
   { id: "feedback", label: "Contact Inbox" },
   { id: "reminders", label: "Target Reminders" },
   { id: "security", label: "OTP Security Logs" },
@@ -107,6 +112,10 @@ export default function AdminPanelPage({
   const [activeTab, setActiveTab] = useState("users");
   const [overview, setOverview] = useState(null);
   const [users, setUsers] = useState([]);
+  const [onlineTests, setOnlineTests] = useState([]);
+  const [allTestAttempts, setAllTestAttempts] = useState([]);
+  const [loadingAttemptId, setLoadingAttemptId] = useState(null);
+  const [adminPaperPreview, setAdminPaperPreview] = useState(null);
   const [feedbackList, setFeedbackList] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [securityLogs, setSecurityLogs] = useState([]);
@@ -161,18 +170,23 @@ export default function AdminPanelPage({
       }
       setDataLoading(true);
       try {
-        const [ovRes, usrRes, fbRes, remRes, secRes] = await Promise.all([
-          adminApi.fetchOverview(authToken),
-          adminApi.fetchUsers(authToken, {
-            search: searchOverride,
-            filter: filterOverride,
-          }),
-          adminApi.fetchFeedback(authToken),
-          adminApi.fetchReminders(authToken),
-          adminApi.fetchSecurityLogs(authToken),
-        ]);
+        const [ovRes, usrRes, testsRes, attemptsRes, fbRes, remRes, secRes] =
+          await Promise.all([
+            adminApi.fetchOverview(authToken),
+            adminApi.fetchUsers(authToken, {
+              search: searchOverride,
+              filter: filterOverride,
+            }),
+            adminApi.fetchOnlineTests(authToken).catch(() => ({ tests: [] })),
+            adminApi.fetchAllTestAttempts(authToken).catch(() => ({ attempts: [] })),
+            adminApi.fetchFeedback(authToken),
+            adminApi.fetchReminders(authToken),
+            adminApi.fetchSecurityLogs(authToken),
+          ]);
         setOverview(ovRes.overview || null);
         setUsers(Array.isArray(usrRes.users) ? usrRes.users : []);
+        setOnlineTests(Array.isArray(testsRes.tests) ? testsRes.tests : []);
+        setAllTestAttempts(Array.isArray(attemptsRes.attempts) ? attemptsRes.attempts : []);
         setFeedbackList(Array.isArray(fbRes.feedback) ? fbRes.feedback : []);
         setReminders(Array.isArray(remRes.reminders) ? remRes.reminders : []);
         setSecurityLogs(Array.isArray(secRes.logs) ? secRes.logs : []);
@@ -369,7 +383,7 @@ export default function AdminPanelPage({
     }
   }
 
-  async function handleInspectUser(user) {
+  async function handleInspectUser(user, initialTab = "progress") {
     if (!user?.id) {
       return;
     }
@@ -377,6 +391,7 @@ export default function AdminPanelPage({
     setInspectState({
       userId: user.id,
       userSummary: user,
+      initialTab,
       loading: true,
       error: "",
       data: null,
@@ -386,6 +401,7 @@ export default function AdminPanelPage({
       setInspectState({
         userId: user.id,
         userSummary: user,
+        initialTab,
         loading: false,
         error: "",
         data: res,
@@ -400,6 +416,25 @@ export default function AdminPanelPage({
             }
           : prev,
       );
+    }
+  }
+
+  async function handleOpenAdminAttemptPaper(attemptId) {
+    if (!attemptId) return;
+    setLoadingAttemptId(attemptId);
+    try {
+      const res = await adminApi.fetchStudentAttemptDetail(authToken, attemptId);
+      setAdminPaperPreview({
+        attempt: res.attempt,
+        questionResults: Array.isArray(res.questionResults) ? res.questionResults : [],
+        studentLabel: res.attempt
+          ? `${res.attempt.studentName} (${res.attempt.studentEmail})`
+          : "",
+      });
+    } catch (err) {
+      onNotify(err.message || "Could not open student answer sheet.", "error");
+    } finally {
+      setLoadingAttemptId(null);
     }
   }
 
@@ -852,7 +887,11 @@ export default function AdminPanelPage({
                 { label: "Total Students", value: overview.totalStudents, tone: "primary" },
                 { label: "Verified Active", value: overview.verifiedStudents, tone: "success" },
                 { label: "Blocked Users", value: overview.blockedStudents, tone: "danger" },
-                { label: "Mock Tests Logged", value: overview.totalTestsLogged, tone: "primary" },
+                {
+                  label: "Topic Tests / Attempts",
+                  value: `${overview.totalOnlineTests || 0} / ${overview.totalOnlineAttempts || 0}`,
+                  tone: "primary",
+                },
                 { label: "Morning Sent Today", value: overview.morningEmailsSentToday, tone: "success" },
                 { label: "Unread Feedback", value: overview.unreadFeedbackCount, tone: "warning" },
               ].map((kpi) => (
@@ -883,6 +922,11 @@ export default function AdminPanelPage({
                 onClick={() => setActiveTab(tab.id)}
               >
                 {tab.label}
+                {tab.id === "testResults" && allTestAttempts.length > 0 && (
+                  <span className="badge rounded-pill bg-success text-white ms-1.5 text-[10px]">
+                    {allTestAttempts.length}
+                  </span>
+                )}
                 {tab.id === "feedback" && overview?.unreadFeedbackCount > 0 && (
                   <span className="badge rounded-pill bg-danger text-white ms-1.5 text-[10px]">
                     {overview.unreadFeedbackCount}
@@ -1037,8 +1081,15 @@ export default function AdminPanelPage({
                             </span>
                           </div>
                           <div>
-                            {u.testCount} tests (avg {u.avgTestScore}/720) &bull;{" "}
-                            {u.completedTargetsCount || 0}/{u.totalTargetsCount || 0} tasks done
+                            <strong className="text-[var(--color-primary)]">
+                              {u.onlineAttemptsCount || 0} topic{" "}
+                              {(u.onlineAttemptsCount || 0) === 1 ? "test" : "tests"}
+                              {(u.onlineAttemptsCount || 0) > 0
+                                ? ` (${u.onlineAvgPercent || 0}%)`
+                                : ""}
+                            </strong>{" "}
+                            &bull; {u.testCount} mocks &bull; {u.completedTargetsCount || 0}/
+                            {u.totalTargetsCount || 0} tasks
                           </div>
                           {u.lastActiveAt && (
                             <div className="text-[10.5px] text-[var(--text-muted)]">
@@ -1166,8 +1217,15 @@ export default function AdminPanelPage({
                                 </span>
                               </div>
                               <div>
-                                {u.testCount} tests (avg {u.avgTestScore}/720) &bull;{" "}
-                                {u.completedTargetsCount || 0}/{u.totalTargetsCount || 0} tasks done
+                                <strong className="text-[var(--color-primary)]">
+                                  {u.onlineAttemptsCount || 0} topic{" "}
+                                  {(u.onlineAttemptsCount || 0) === 1 ? "test" : "tests"}
+                                  {(u.onlineAttemptsCount || 0) > 0
+                                    ? ` (${u.onlineAvgPercent || 0}%)`
+                                    : ""}
+                                </strong>{" "}
+                                &bull; {u.testCount} mocks &bull; {u.completedTargetsCount || 0}/
+                                {u.totalTargetsCount || 0} tasks
                               </div>
                               {u.lastActiveAt && (
                                 <div className="text-[10.5px] text-[var(--text-muted)]">
@@ -1207,6 +1265,29 @@ export default function AdminPanelPage({
                 </table>
               </div>
             </div>
+          )}
+
+          {/* TAB: TOPIC MCQ TESTS MANAGEMENT */}
+          {activeTab === "tests" && (
+            <AdminOnlineTestsManager
+              authToken={authToken}
+              tests={onlineTests}
+              onRefresh={loadAdminDashboard}
+              onNotify={onNotify}
+            />
+          )}
+
+          {/* TAB: STUDENT TEST RESULTS */}
+          {activeTab === "testResults" && (
+            <AdminTestResultsTab
+              attempts={allTestAttempts}
+              tests={onlineTests}
+              loadingAttemptId={loadingAttemptId}
+              onOpenStudentInspector={(studentObj, tab) =>
+                handleInspectUser(studentObj, tab)
+              }
+              onOpenAttemptPaper={handleOpenAdminAttemptPaper}
+            />
           )}
 
           {/* TAB 2: CONTACT & FEEDBACK INBOX */}
@@ -1937,10 +2018,22 @@ export default function AdminPanelPage({
                 type="button"
                 role="menuitem"
                 className="w-full text-left px-2.5 py-2 rounded-3 text-xs font-bold border-0 bg-transparent text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
-                onClick={() => handleInspectUser(openMenuState.user)}
+                onClick={() => handleInspectUser(openMenuState.user, "progress")}
               >
                 <span>View Progress &amp; Tasks</span>
                 <span className="text-[10px] opacity-80">Inspect</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="w-full text-left px-2.5 py-2 rounded-3 text-xs font-bold border-0 bg-transparent text-[var(--color-success)] hover:bg-success-subtle transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                onClick={() => handleInspectUser(openMenuState.user, "tests")}
+              >
+                <span>View Test Results</span>
+                <span className="text-[10px] opacity-80">
+                  {openMenuState.user.onlineAttemptsCount || 0}
+                </span>
               </button>
 
               {!openMenuState.user.isVerified && !openMenuState.user.isBlocked && (
@@ -2138,18 +2231,37 @@ export default function AdminPanelPage({
         </div>
       )}
       <AdminUserActivityModal
-        key={inspectState?.userId || "closed-inspector"}
+        key={
+          inspectState
+            ? `${inspectState.userId}-${inspectState.initialTab || "progress"}`
+            : "closed-inspector"
+        }
         isOpen={Boolean(inspectState)}
         loading={Boolean(inspectState?.loading)}
         error={inspectState?.error || ""}
         data={inspectState?.data || null}
+        initialTab={inspectState?.initialTab || "progress"}
+        loadingAttemptId={loadingAttemptId}
+        onOpenAttemptPaper={handleOpenAdminAttemptPaper}
         onClose={() => setInspectState(null)}
         onRetry={() => {
           if (inspectState?.userSummary) {
-            handleInspectUser(inspectState.userSummary);
+            handleInspectUser(
+              inspectState.userSummary,
+              inspectState.initialTab || "progress",
+            );
           }
         }}
       />
+
+      {adminPaperPreview && (
+        <OnlineTestReadOnlyViewer
+          attempt={adminPaperPreview.attempt}
+          questionResults={adminPaperPreview.questionResults}
+          studentLabel={adminPaperPreview.studentLabel}
+          onClose={() => setAdminPaperPreview(null)}
+        />
+      )}
     </div>
   );
 }
