@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { testsApi } from "../utils/apiClient";
 import { getRoundedPercent } from "../utils/progress";
 import {
+  detectExamDeviceRestriction,
   formatTestDuration,
   getOptionLetter,
   getSubjectThemeStyle,
@@ -45,6 +46,18 @@ export default function OnlineTestCenterPage({
   const [startingTestId, setStartingTestId] = useState(null);
   const [activeExamPaper, setActiveExamPaper] = useState(null);
   const [lockedPaperData, setLockedPaperData] = useState(null);
+  const [laptopOnlyModalTest, setLaptopOnlyModalTest] = useState(null);
+  const [deviceRestriction, setDeviceRestriction] = useState(() =>
+    detectExamDeviceRestriction(),
+  );
+
+  useEffect(() => {
+    function handleResize() {
+      setDeviceRestriction(detectExamDeviceRestriction());
+    }
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const [reviewAttemptId, setReviewAttemptId] = useState(null);
   const [reviewLoading, setReviewLoading] = useState(false);
@@ -105,6 +118,12 @@ export default function OnlineTestCenterPage({
   async function handleLaunchTest(testItem) {
     if (testItem.latestAttempt?.id) {
       await handleOpenSubmittedPaper(testItem.latestAttempt.id, testItem.id);
+      return;
+    }
+    const check = detectExamDeviceRestriction();
+    setDeviceRestriction(check);
+    if (check.blocked) {
+      setLaptopOnlyModalTest(testItem);
       return;
     }
     setStartingTestId(testItem.id);
@@ -235,6 +254,29 @@ export default function OnlineTestCenterPage({
       {/* VIEW 1: AVAILABLE TOPIC MCQ TESTS */}
       {innerTab === "available" && (
         <section className="card border rounded-4 shadow-sm p-3.5 sm:p-4 flex flex-col gap-4">
+          {deviceRestriction.blocked && (
+            <div className="p-3.5 rounded-4 border border-warning-subtle bg-warning-subtle text-warning-emphasis flex items-start gap-3">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                className="shrink-0 mt-0.5"
+                aria-hidden="true"
+              >
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+              <div className="text-xs sm:text-sm min-w-0">
+                <strong className="block">{deviceRestriction.title}</strong>
+                <span>{deviceRestriction.message}</span>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div className="flex flex-wrap gap-1.5">
               {["All", "Physics", "Chemistry", "Biology", "Full Mock"].map((subj) => (
@@ -348,13 +390,19 @@ export default function OnlineTestCenterPage({
                       ) : (
                         <button
                           type="button"
-                          className="btn contact-submit-green btn-sm rounded-3 text-xs font-bold w-full py-2"
+                          className={`btn btn-sm rounded-3 text-xs font-bold w-full py-2 ${
+                            deviceRestriction.blocked
+                              ? "btn-warning text-dark"
+                              : "contact-submit-green"
+                          }`}
                           disabled={startingTestId === t.id}
                           onClick={() => handleLaunchTest(t)}
                         >
                           {startingTestId === t.id
                             ? "Loading Question Paper..."
-                            : "Start Test (Camera On)"}
+                            : deviceRestriction.blocked
+                              ? "Please Give Exam From Laptop"
+                              : "Start Test (Camera On)"}
                         </button>
                       )}
                     </div>
@@ -584,6 +632,63 @@ export default function OnlineTestCenterPage({
             onSaveTestRecord={onSaveTestRecord}
             onDeleteTestRecord={onDeleteTestRecord}
           />
+        </div>
+      )}
+
+      {/* Laptop / Desktop Required Modal */}
+      {laptopOnlyModalTest && (
+        <div
+          className="confirm-modal-overlay fixed inset-0 flex items-center justify-center p-4"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setLaptopOnlyModalTest(null);
+            }
+          }}
+        >
+          <div
+            className="confirm-modal-card w-full max-w-md rounded-4 p-4 sm:p-5 shadow-lg flex flex-col gap-3 text-center items-center"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="laptop-only-title"
+          >
+            <span
+              className="w-12 h-12 rounded-full flex items-center justify-center bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+              aria-hidden="true"
+            >
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+              >
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+            </span>
+
+            <h3
+              id="laptop-only-title"
+              className="text-lg font-extrabold text-[var(--text-primary)] mb-0"
+            >
+              Please Give Exam From Laptop
+            </h3>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0 leading-relaxed">
+              {deviceRestriction.message ||
+                "Online proctored tests cannot be opened on a mobile phone. Please sign in on a laptop or desktop computer to start this test."}{" "}
+              (<strong className="text-[var(--text-primary)]">{laptopOnlyModalTest.title}</strong>)
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm rounded-3 font-bold px-4 py-2 mt-1"
+              onClick={() => setLaptopOnlyModalTest(null)}
+            >
+              Okay, Understood
+            </button>
+          </div>
         </div>
       )}
     </div>

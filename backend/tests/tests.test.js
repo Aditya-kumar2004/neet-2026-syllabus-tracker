@@ -5,6 +5,13 @@ const {
   gradeOnlineTest,
   checkSingleAttemptPolicy,
 } = require("../src/utils/testValidation");
+const {
+  isValidJpegDataUrl,
+  upsertProctorFrame,
+  removeProctorSession,
+  getLiveProctorSessions,
+  clearAllProctorSessions,
+} = require("../src/services/proctorHub");
 
 test("validateOnlineTestInput validates chapter, subject, and normalizes A/B/C/D options", () => {
   const result = validateOnlineTestInput({
@@ -113,4 +120,50 @@ test("checkSingleAttemptPolicy blocks retakes once an attempt already exists", (
   assert.equal(retake.status, 409);
   assert.equal(retake.code, "ALREADY_SUBMITTED");
   assert.equal(retake.attemptId, "att-123");
+});
+
+test("proctorHub validates JPEG frames, tracks active test streams, and expires stale sessions", () => {
+  clearAllProctorSessions();
+
+  assert.equal(isValidJpegDataUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="), true);
+  assert.equal(isValidJpegDataUrl("data:image/svg+xml,<svg></svg>"), false);
+
+  const now = 1000000;
+  upsertProctorFrame({
+    userId: 7,
+    studentName: "Dr. Riya Verma",
+    studentEmail: "riya@example.com",
+    testId: "ot-1",
+    testTitle: "Kinematics Test",
+    subject: "Physics",
+    chapterName: "Unit 2: Kinematics",
+    frameDataUrl: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+    currentQuestionIndex: 2,
+    totalQuestions: 20,
+    answeredCount: 2,
+    remainingSeconds: 1500,
+    cameraActive: true,
+    nowMs: now,
+  });
+
+  const live = getLiveProctorSessions({ nowMs: now + 1000, markWatching: true });
+  assert.equal(live.length, 1);
+  assert.equal(live[0].studentName, "Dr. Riya Verma");
+  assert.equal(live[0].answeredCount, 2);
+
+  const nextStatus = upsertProctorFrame({
+    userId: 7,
+    studentName: "Dr. Riya Verma",
+    studentEmail: "riya@example.com",
+    testId: "ot-1",
+    frameDataUrl: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+    nowMs: now + 2000,
+  });
+  assert.equal(nextStatus.adminWatching, true);
+
+  // Stale sessions beyond 12s TTL are auto-purged
+  assert.equal(getLiveProctorSessions({ nowMs: now + 20000 }).length, 0);
+
+  removeProctorSession(7, "ot-1");
+  clearAllProctorSessions();
 });

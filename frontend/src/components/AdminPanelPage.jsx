@@ -10,6 +10,7 @@ import {
 import AdminUserActivityModal from "./AdminUserActivityModal";
 import AdminOnlineTestsManager from "./AdminOnlineTestsManager";
 import AdminTestResultsTab from "./AdminTestResultsTab";
+import AdminLiveMonitorTab from "./AdminLiveMonitorTab";
 import OnlineTestReadOnlyViewer from "./OnlineTestReadOnlyViewer";
 
 const EMPTY_CREATE_USER_FORM = {
@@ -27,6 +28,7 @@ const ADMIN_TABS = [
   { id: "users", label: "Users & Block Control" },
   { id: "tests", label: "Topic MCQ Tests" },
   { id: "testResults", label: "Student Test Results" },
+  { id: "liveMonitor", label: "Live Cameras" },
   { id: "feedback", label: "Contact Inbox" },
   { id: "reminders", label: "Target Reminders" },
   { id: "security", label: "OTP Security Logs" },
@@ -114,6 +116,7 @@ export default function AdminPanelPage({
   const [users, setUsers] = useState([]);
   const [onlineTests, setOnlineTests] = useState([]);
   const [allTestAttempts, setAllTestAttempts] = useState([]);
+  const [liveCameraCount, setLiveCameraCount] = useState(0);
   const [loadingAttemptId, setLoadingAttemptId] = useState(null);
   const [adminPaperPreview, setAdminPaperPreview] = useState(null);
   const [feedbackList, setFeedbackList] = useState([]);
@@ -184,6 +187,7 @@ export default function AdminPanelPage({
             adminApi.fetchSecurityLogs(authToken),
           ]);
         setOverview(ovRes.overview || null);
+        setLiveCameraCount(Number(ovRes.overview?.liveProctorCount || 0));
         setUsers(Array.isArray(usrRes.users) ? usrRes.users : []);
         setOnlineTests(Array.isArray(testsRes.tests) ? testsRes.tests : []);
         setAllTestAttempts(Array.isArray(attemptsRes.attempts) ? attemptsRes.attempts : []);
@@ -210,6 +214,25 @@ export default function AdminPanelPage({
     // Initial hydration runs when admin authentication state becomes active.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdminAuthenticated, authToken]);
+
+  useEffect(() => {
+    if (!isAdminAuthenticated || activeTab === "liveMonitor") {
+      return undefined;
+    }
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        adminApi
+          .fetchOverview(authToken)
+          .then((ov) => {
+            if (ov?.overview) {
+              setLiveCameraCount(Number(ov.overview.liveProctorCount || 0));
+            }
+          })
+          .catch(() => {});
+      }
+    }, 8000);
+    return () => window.clearInterval(intervalId);
+  }, [isAdminAuthenticated, activeTab, authToken]);
 
   async function handleSetupSubmit(event) {
     event.preventDefault();
@@ -922,6 +945,11 @@ export default function AdminPanelPage({
                 onClick={() => setActiveTab(tab.id)}
               >
                 {tab.label}
+                {tab.id === "liveMonitor" && liveCameraCount > 0 && (
+                  <span className="badge rounded-pill bg-danger text-white ms-1.5 text-[10px]">
+                    {liveCameraCount} LIVE
+                  </span>
+                )}
                 {tab.id === "testResults" && allTestAttempts.length > 0 && (
                   <span className="badge rounded-pill bg-success text-white ms-1.5 text-[10px]">
                     {allTestAttempts.length}
@@ -1287,6 +1315,15 @@ export default function AdminPanelPage({
                 handleInspectUser(studentObj, tab)
               }
               onOpenAttemptPaper={handleOpenAdminAttemptPaper}
+            />
+          )}
+
+          {/* TAB: LIVE PROCTORING CAMERAS */}
+          {activeTab === "liveMonitor" && (
+            <AdminLiveMonitorTab
+              authToken={authToken}
+              onCountChange={setLiveCameraCount}
+              onInspectStudent={(studentObj) => handleInspectUser(studentObj, "tests")}
             />
           )}
 

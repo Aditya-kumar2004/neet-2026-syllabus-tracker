@@ -74,6 +74,45 @@ export function getSubjectThemeStyle(subject) {
   };
 }
 
+/**
+ * Checks whether the current browser is a mobile phone or cramped mobile viewport.
+ * Proctored tests require a laptop/desktop workspace (even if Chrome "Desktop site" is enabled).
+ */
+export function detectExamDeviceRestriction() {
+  if (typeof window === "undefined") {
+    return { blocked: false, reason: "" };
+  }
+  const ua = String(window.navigator?.userAgent || "");
+  const uaMobileHint = Boolean(window.navigator?.userAgentData?.mobile);
+  const phoneUa =
+    uaMobileHint ||
+    /iPhone|iPod|BlackBerry|IEMobile|Opera Mini|Windows Phone/i.test(ua) ||
+    (/Android/i.test(ua) && /Mobile/i.test(ua));
+  const smallViewport = window.innerWidth < 768;
+  const minScreenEdge = Math.min(
+    window.screen?.width || 9999,
+    window.screen?.height || 9999,
+  );
+  const hasCoarseOnlyPointer =
+    Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) &&
+    !window.matchMedia?.("(any-pointer: fine)")?.matches;
+  const smallHardwarePhone = minScreenEdge < 600 && hasCoarseOnlyPointer;
+
+  if (phoneUa || smallHardwarePhone || smallViewport) {
+    return {
+      blocked: true,
+      isSmallWindowOnly: !phoneUa && !smallHardwarePhone && smallViewport,
+      title: "Please Give Exam From Laptop",
+      message:
+        !phoneUa && !smallHardwarePhone && smallViewport
+          ? "Your browser window is too narrow for proctored mode. Maximize your laptop/desktop window (at least 768px wide) to start the exam."
+          : "Online proctored exams cannot be taken from a mobile phone. Please give this exam from a laptop or desktop computer.",
+    };
+  }
+
+  return { blocked: false, isSmallWindowOnly: false, title: "", message: "" };
+}
+
 function parseCsvRows(text) {
   const rows = [];
   let row = [];

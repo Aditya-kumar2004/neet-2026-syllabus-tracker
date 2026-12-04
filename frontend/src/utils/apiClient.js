@@ -313,6 +313,9 @@ export const adminApi = {
       { token },
     );
   },
+  fetchLiveProctorSessions(token) {
+    return apiRequest("/api/admin/proctor/live", { token });
+  },
 };
 
 export const testsApi = {
@@ -335,6 +338,20 @@ export const testsApi = {
       method: "POST",
       token,
       body: payload,
+    });
+  },
+  sendProctorFrame(token, testId, payload) {
+    return apiRequest(`/api/tests/${encodeURIComponent(testId)}/proctor-frame`, {
+      method: "POST",
+      token,
+      body: payload,
+    });
+  },
+  stopProctoring(token, testId) {
+    return apiRequest(`/api/tests/${encodeURIComponent(testId)}/proctor-stop`, {
+      method: "POST",
+      token,
+      body: {},
     });
   },
 };

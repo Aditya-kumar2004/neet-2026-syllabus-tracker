@@ -6,6 +6,10 @@ const {
   gradeOnlineTest,
 } = require("../utils/testValidation");
 const { sendOnlineTestResultEmail } = require("../services/mailer");
+const {
+  removeProctorSession,
+  upsertProctorFrame,
+} = require("../services/proctorHub");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -374,6 +378,7 @@ router.post("/:id/submit", async (req, res) => {
     const savedAttempt = mapAttemptRow(
       updatedAttemptRes.rows[0] || insertRes.rows[0],
     );
+    removeProctorSession(req.user.id, testRow.id);
 
     return res.status(201).json({
       ok: true,
@@ -400,6 +405,45 @@ router.post("/:id/submit", async (req, res) => {
       error: "Could not submit your test right now. Please try again.",
     });
   }
+});
+
+// POST /api/tests/:id/proctor-frame (Student sends live compressed JPEG frame while in active test)
+router.post("/:id/proctor-frame", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const status = upsertProctorFrame({
+      userId: req.user.id,
+      studentName: req.user.fullName,
+      studentEmail: req.user.email,
+      testId: req.params.id,
+      testTitle: body.testTitle,
+      subject: body.subject,
+      chapterName: body.chapterName,
+      frameDataUrl: body.frameDataUrl,
+      currentQuestionIndex: body.currentQuestionIndex,
+      totalQuestions: body.totalQuestions,
+      answeredCount: body.answeredCount,
+      remainingSeconds: body.remainingSeconds,
+      cameraActive: body.cameraActive !== false,
+    });
+
+    return res.status(200).json({
+      ok: true,
+      adminWatching: status.adminWatching,
+    });
+  } catch (err) {
+    console.error("Proctor frame update error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not update live proctor feed.",
+    });
+  }
+});
+
+// POST /api/tests/:id/proctor-stop (Stops live feed immediately when exiting test)
+router.post("/:id/proctor-stop", async (req, res) => {
+  removeProctorSession(req.user.id, req.params.id);
+  return res.status(200).json({ ok: true });
 });
 
 module.exports = router;

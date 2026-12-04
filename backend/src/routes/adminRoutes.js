@@ -21,6 +21,10 @@ const {
   gradeOnlineTest,
   validateOnlineTestInput,
 } = require("../utils/testValidation");
+const {
+  getLiveProctorCount,
+  getLiveProctorSessions,
+} = require("../services/proctorHub");
 
 const router = express.Router();
 
@@ -335,6 +339,7 @@ router.get("/overview", async (_req, res) => {
         totalTestsLogged: Number(t.total_tests || 0),
         totalOnlineTests: Number(ot.total_online_tests || 0),
         totalOnlineAttempts: Number(ot.total_online_attempts || 0),
+        liveProctorCount: getLiveProctorCount(),
         activeTargetsCount: Number(st.active_targets || 0),
         completedTargetsCount: Number(st.completed_targets || 0),
         morningEmailsSentToday: Number(st.morning_sent_today || 0),
@@ -1558,6 +1563,24 @@ router.get("/test-attempts/:attemptId", async (req, res) => {
     return res.status(500).json({
       ok: false,
       error: "Could not load student answer sheet right now.",
+    });
+  }
+});
+
+// GET /api/admin/proctor/live (Active student camera streams + test progress for Admin live monitoring)
+router.get("/proctor/live", async (_req, res) => {
+  try {
+    const sessions = getLiveProctorSessions({ markWatching: true });
+    return res.status(200).json({
+      ok: true,
+      sessions,
+      serverTimestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error("Admin live proctor sessions error:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "Could not load live camera monitor right now.",
     });
   }
 });

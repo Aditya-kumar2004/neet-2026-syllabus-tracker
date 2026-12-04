@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { testsApi } from "../utils/apiClient";
 import {
+  detectExamDeviceRestriction,
   formatTestDuration,
   getOptionLetter,
   getSubjectThemeStyle,
@@ -57,11 +58,14 @@ export default function OnlineTestRunner({
 
   const streamRef = useRef(null);
   const videoElRef = useRef(null);
+  const canvasElRef = useRef(null);
   const startedAtMsRef = useRef(0);
   const autoSubmittedRef = useRef(false);
   const answersRef = useRef(answers);
   const reviewIdsRef = useRef(reviewIds);
   const cameraVerifiedRef = useRef(cameraVerified);
+  const currentIdxRef = useRef(currentIdx);
+  const remainingSecondsRef = useRef(remainingSeconds);
 
   useEffect(() => {
     answersRef.current = answers;
@@ -72,6 +76,12 @@ export default function OnlineTestRunner({
   useEffect(() => {
     cameraVerifiedRef.current = cameraVerified;
   }, [cameraVerified]);
+  useEffect(() => {
+    currentIdxRef.current = currentIdx;
+  }, [currentIdx]);
+  useEffect(() => {
+    remainingSecondsRef.current = remainingSeconds;
+  }, [remainingSeconds]);
 
   const stopCameraTracks = useCallback(() => {
     const stream = streamRef.current;
@@ -156,6 +166,31 @@ export default function OnlineTestRunner({
     document.addEventListener("fullscreenchange", handleFsChange);
     return () => document.removeEventListener("fullscreenchange", handleFsChange);
   }, []);
+
+  // Prevent leaving active test via browser Back button or tab reload without submitting
+  useEffect(() => {
+    if (phase !== "active" || typeof window === "undefined") {
+      return undefined;
+    }
+    window.history.pushState({ examLocked: true }, "", window.location.href);
+
+    function handlePopState() {
+      window.history.pushState({ examLocked: true }, "", window.location.href);
+      setConfirmExitOpen(true);
+    }
+
+    function handleBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+
+    window.addEventListener("popstate", handlePopState);
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [phase]);
 
   // Attach live stream cleanly to whichever <video> node is currently mounted
   const bindVideoRef = useCallback(
@@ -247,6 +282,11 @@ export default function OnlineTestRunner({
   }
 
   async function handleStartExamWithCamera() {
+    const deviceCheck = detectExamDeviceRestriction();
+    if (deviceCheck.blocked) {
+      onNotify(deviceCheck.message, "warning");
+      return;
+    }
     let ok = cameraStatus === "live" && Boolean(streamRef.current);
     if (!ok) {
       ok = await requestLiveCamera();
@@ -343,6 +383,86 @@ export default function OnlineTestRunner({
     return () => window.clearInterval(intervalId);
   }, [phase, submitExam]);
 
+  // Stream live compressed webcam frames + question progress to Admin Proctoring Monitor while active
+  useEffect(() => {
+    if (phase !== "active" || !authToken || !testPaper?.id) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    let timerId = null;
+
+    const captureFrameDataUrl = () => {
+      const video = videoElRef.current;
+      if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        return "";
+      }
+      if (!canvasElRef.current) {
+        canvasElRef.current = document.createElement("canvas");
+      }
+      const targetWidth = Math.min(320, video.videoWidth);
+      const scale = targetWidth / video.videoWidth;
+      const targetHeight = Math.max(120, Math.round(video.videoHeight * scale));
+      const canvas = canvasElRef.current;
+      if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+      }
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return "";
+      ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+      return canvas.toDataURL("image/jpeg", 0.55);
+    };
+
+    const pushHeartbeat = async () => {
+      if (cancelled) return;
+      const frameDataUrl = captureFrameDataUrl();
+      const answeredCount = Object.keys(answersRef.current || {}).length;
+      let nextDelayMs = 2000;
+
+      try {
+        const res = await testsApi.sendProctorFrame(authToken, testPaper.id, {
+          testTitle: testPaper.title,
+          subject: testPaper.subject,
+          chapterName: testPaper.chapterName,
+          frameDataUrl,
+          currentQuestionIndex: currentIdxRef.current,
+          totalQuestions: questions.length,
+          answeredCount,
+          remainingSeconds: remainingSecondsRef.current,
+          cameraActive: Boolean(streamRef.current),
+        });
+        if (res?.adminWatching) {
+          nextDelayMs = 700;
+        }
+      } catch {
+        nextDelayMs = 2500;
+      }
+
+      if (!cancelled) {
+        timerId = window.setTimeout(pushHeartbeat, nextDelayMs);
+      }
+    };
+
+    timerId = window.setTimeout(pushHeartbeat, 350);
+
+    return () => {
+      cancelled = true;
+      if (timerId) {
+        window.clearTimeout(timerId);
+      }
+      testsApi.stopProctoring(authToken, testPaper.id).catch(() => {});
+    };
+  }, [
+    phase,
+    authToken,
+    testPaper?.id,
+    testPaper?.title,
+    testPaper?.subject,
+    testPaper?.chapterName,
+    questions.length,
+  ]);
+
   const activeQuestion = questions[currentIdx] || null;
 
   const paletteStats = useMemo(() => {
@@ -436,6 +556,39 @@ export default function OnlineTestRunner({
 
   // PHASE 1: PRE-TEST INSTRUCTIONS & LIVE CAMERA CHECK
   if (phase === "camera_check") {
+    const deviceCheck = detectExamDeviceRestriction();
+    if (deviceCheck.blocked) {
+      return (
+        <div className="tracker-container py-5">
+          <div className="card border rounded-4 shadow-sm p-5 max-w-lg mx-auto text-center flex flex-col items-center gap-3">
+            <span className="w-14 h-14 rounded-full bg-warning-subtle text-warning-emphasis border border-warning-subtle flex items-center justify-center">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+            </span>
+            <h1 className="text-xl font-extrabold text-[var(--text-primary)] mb-0">
+              Please Give Exam From Laptop
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0 leading-relaxed">
+              {deviceCheck.message}
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm rounded-3 font-bold px-4 py-2"
+              onClick={() => {
+                stopCameraTracks();
+                onCancel();
+              }}
+            >
+              &larr; Back to Topic Tests
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     const maxMarks = questions.length * (Number(testPaper?.marksPerCorrect) || 4);
     return (
       <div className="tracker-container py-4">
@@ -595,7 +748,7 @@ export default function OnlineTestRunner({
                 </strong>
                 <ul className="mb-0 pl-4 flex flex-col gap-1 text-xs text-[var(--text-secondary)]">
                   <li>
-                    Your live camera stays visible in a small monitor on the left side during the entire test.
+                    Your live camera stays visible in a small monitor on the left side during the entire test and is streamed to the Admin Live Proctoring Monitor while the exam runs.
                   </li>
                   <li>
                     Use <strong>Previous</strong>, <strong>Save &amp; Next</strong>, and{" "}
@@ -800,26 +953,23 @@ export default function OnlineTestRunner({
             Time: {formatClockSeconds(remainingSeconds)}
           </div>
 
-          <button
-            type="button"
-            className="btn btn-outline-secondary btn-sm rounded-pill px-2.5 py-1 text-[11px] font-bold hidden sm:inline-flex items-center gap-1"
-            onClick={() =>
-              isBrowserFullscreen ? exitFullscreenSafely() : enterFullscreenSafely()
-            }
-            title={
-              isBrowserFullscreen
-                ? "Exit browser fullscreen"
-                : "Switch to full browser screen"
-            }
-          >
-            {isBrowserFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-          </button>
+          {!isBrowserFullscreen && (
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm rounded-pill px-2.5 py-1 text-[11px] font-bold hidden sm:inline-flex items-center gap-1"
+              onClick={enterFullscreenSafely}
+              title="Switch to full browser screen"
+            >
+              Enter Fullscreen
+            </button>
+          )}
 
           <button
             type="button"
             className="btn btn-outline-danger btn-sm rounded-pill px-2.5 py-1 text-[11px] font-bold"
             disabled={submitting}
             onClick={() => setConfirmExitOpen(true)}
+            title="You must submit your test before leaving"
           >
             Exit
           </button>
@@ -891,15 +1041,15 @@ export default function OnlineTestRunner({
                   >
                     {mobilePaletteOpen ? "Hide Palette" : "Question Palette"}
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm rounded-3 text-[11px] font-bold"
-                    onClick={() =>
-                      isBrowserFullscreen ? exitFullscreenSafely() : enterFullscreenSafely()
-                    }
-                  >
-                    {isBrowserFullscreen ? "Windowed" : "Fullscreen"}
-                  </button>
+                  {!isBrowserFullscreen && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm rounded-3 text-[11px] font-bold"
+                      onClick={enterFullscreenSafely}
+                    >
+                      Fullscreen
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1101,7 +1251,7 @@ export default function OnlineTestRunner({
         )}
       </div>
 
-      {/* Confirm Exit Without Submitting Modal */}
+      {/* Exit Blocked Until Test Submission Instruction Modal */}
       {confirmExitOpen && (
         <div
           className="confirm-modal-overlay fixed inset-0 flex items-center justify-center p-4"
@@ -1116,32 +1266,38 @@ export default function OnlineTestRunner({
             className="confirm-modal-card w-full max-w-md rounded-4 p-4 sm:p-5 shadow-lg flex flex-col gap-3"
             role="dialog"
             aria-modal="true"
+            aria-labelledby="exit-locked-title"
           >
-            <h3 className="text-lg font-extrabold text-[var(--color-danger)] mb-0">
-              Leave Test Without Submitting?
+            <span className="badge rounded-pill bg-danger-subtle text-danger-emphasis border border-danger-subtle text-[10.5px] font-extrabold self-start">
+              EXAM IN PROGRESS &bull; EXIT LOCKED
+            </span>
+            <h3
+              id="exit-locked-title"
+              className="text-lg font-extrabold text-[var(--color-danger)] mb-0"
+            >
+              Submit Test Required Before Exiting
             </h3>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0">
-              Your camera will turn off and your current answers will not be scored or emailed unless you click <strong>Submit Test</strong>.
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mb-0 leading-relaxed">
+              Once you have started a proctored test, you <strong>cannot exit</strong> midway. You must finish your answers and click{" "}
+              <strong className="text-[var(--text-primary)]">Submit Test</strong> &mdash; only after submitting can you leave the exam screen.
             </p>
             <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
-                className="btn btn-outline-secondary btn-sm rounded-3 font-semibold"
+                className="btn btn-outline-secondary btn-sm rounded-3 font-semibold px-3"
                 onClick={() => setConfirmExitOpen(false)}
               >
                 Continue Test
               </button>
               <button
                 type="button"
-                className="btn btn-danger btn-sm rounded-3 font-bold px-4"
+                className="btn contact-submit-green btn-sm rounded-3 font-bold px-4"
                 onClick={() => {
                   setConfirmExitOpen(false);
-                  stopCameraTracks();
-                  exitFullscreenSafely();
-                  onCancel();
+                  setConfirmSubmitOpen(true);
                 }}
               >
-                Exit Test
+                Review &amp; Submit Test
               </button>
             </div>
           </div>
